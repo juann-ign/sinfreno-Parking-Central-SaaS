@@ -1,51 +1,85 @@
-import React, { createContext, useState, useContext, useEffect } from "react";
-
-const AuthContext = createContext(null);
+import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
+import { AuthContext } from "./auth-context.js";
+import api from "../../api/axios.js";
+import { clearSession, SESSION_ENDED_EVENT } from "../../api/session.js";
+import { createSessionController } from "../../api/session-controller.js";
 
 export const AuthProvider = ({ children }) => {
-  const [user, setUser] = useState(() => {
-    const savedUser = localStorage.getItem("user_info");
-    const token = localStorage.getItem("token");
+  const [controller] = useState(() =>
+    createSessionController({
+      storage: localStorage,
+      requestProfile: (token, signal) =>
+        api
+          .get("/auth/me", { signal, sessionToken: token, timeout: 12000 })
+          .then(({ data }) => data),
+      onInvalid: clearSession,
+    }),
+  );
+  const {
+    user,
+    status: sessionStatus,
+    error: sessionError,
+  } = useSyncExternalStore(controller.subscribe, controller.getSnapshot);
+  const login = useCallback(
+    (userData, expectedToken) => controller.login(userData, expectedToken),
+    [controller],
+  );
+  const retrySession = useCallback(() => controller.restore(), [controller]);
 
-    // Si falta cualquiera de los dos, no está logueado
-    if (!savedUser || !token || savedUser === "undefined") return null;
-
-    try {
-      return JSON.parse(savedUser);
-    } catch (e) {
-      return null;
-    }
-  });
-
-  const login = (userData) => {
-    setUser(userData);
-    localStorage.setItem("user_info", JSON.stringify(userData));
-  };
-
-  const logout = () => {
-    setUser(null);
-    localStorage.removeItem("token");
-    localStorage.removeItem("user_info");
+  const logout = useCallback(() => {
+    clearSession();
     window.location.href = "/";
-  };
+  }, []);
 
-  const hasPermission = (permission) => {
-    if (!user) return false;
+  useEffect(() => {
+    const endSession = controller.end;
+    const storageChanged = (event) => {
+      if (event.storageArea !== localStorage) return;
+      if (
+        (event.key === "token" && event.newValue === null) ||
+        (event.key === null && !localStorage.getItem("token"))
+      ) {
+        clearSession();
+      } else if (event.key === "token") {
+        window.dispatchEvent(new Event(SESSION_ENDED_EVENT));
+        controller.requireVerification(
+          "La cuenta cambió en otra pestaña. Verificá la sesión antes de continuar; para cuentas simultáneas usá perfiles independientes.",
+        );
+      }
+    };
+    window.addEventListener(SESSION_ENDED_EVENT, endSession);
+    window.addEventListener("storage", storageChanged);
+    controller.restore();
+    return () => {
+      controller.cancel();
+      window.removeEventListener(SESSION_ENDED_EVENT, endSession);
+      window.removeEventListener("storage", storageChanged);
+    };
+  }, [controller]);
 
-    const rolSuperior = user.rol?.toUpperCase();
-    if (rolSuperior === "ADMIN") return true;
+  const hasPermission = useCallback(
+    (permission) => {
+      if (!user) return false;
 
-    // Usamos .map(p => p.trim()) para limpiar CUALQUIER espacio rebelde
-    const permisosLimpios = user.permisos?.map((p) => p.trim()) || [];
-
-    return permisosLimpios.includes(permission);
-  };
+      return Array.isArray(user.permisos) && user.permisos.includes(permission);
+    },
+    [user],
+  );
 
   return (
-    <AuthContext.Provider value={{ user, login, logout, hasPermission }}>
+    <AuthContext.Provider
+      value={{
+        user,
+        checkingSession: sessionStatus === "checking",
+        sessionStatus,
+        sessionError,
+        retrySession,
+        login,
+        logout,
+        hasPermission,
+      }}
+    >
       {children}
     </AuthContext.Provider>
   );
 };
-
-export const useAuth = () => useContext(AuthContext);

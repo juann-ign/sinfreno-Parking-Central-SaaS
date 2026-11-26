@@ -1,14 +1,16 @@
 import axios from "axios";
+import { apiBaseUrl } from "../config/connections.js";
+import { clearSession } from "./session.js";
+import { isCurrentSessionFailure } from "./session-controller.js";
 
 const api = axios.create({
-  baseURL: "http://localhost:8000/api/v1",
+  baseURL: apiBaseUrl,
 });
 
 api.interceptors.request.use((config) => {
-  const token = localStorage.getItem("token");
+  const token = config.sessionToken !== undefined ? config.sessionToken : localStorage.getItem("token");
+  config.sessionToken = token;
   if (token) {
-    // IMPORTANTE: Verifica que sean BACKTICKS (tecla al lado de la P o la Ñ)
-    // No comillas simples.
     config.headers.Authorization = `Bearer ${token}`;
   }
   return config;
@@ -17,9 +19,8 @@ api.interceptors.request.use((config) => {
 api.interceptors.response.use(
   (response) => response,
   (error) => {
-    if (error.response && error.response.status === 401) {
-      localStorage.removeItem("token");
-      localStorage.removeItem("user_info");
+    if (isCurrentSessionFailure(error, localStorage.getItem("token"))) {
+      clearSession();
       // Solo redirigir si no estamos ya en el login
       if (window.location.pathname !== "/") {
         window.location.href = "/";

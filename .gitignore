@@ -5,6 +5,10 @@ env/
 ENV/
 .env
 .env.local
+.env.*
+!.env.example
+!**/.env.example
+deploy/production.env
 backend/.env
 __pycache__/
 *.log
@@ -14,3 +18,6 @@ __pycache__/
 
 # Base de datos local (para que no se suba tu DB de prueba)
 parking.db
+
+# Recursos descartables de recuperación (cachés, logs y evidencia local)
+.recovery/

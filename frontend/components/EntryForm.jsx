@@ -1,199 +1,134 @@
-import React, { useState, useEffect } from "react";
-import {
-  Car,
-  ChevronRight,
-  Globe,
-  AlertCircle,
-  CheckCircle2,
-} from "lucide-react";
-import api from "../api/axios";
-import { toast } from "sonner";
-import "../src/Button3D.css";
+import { useEffect, useRef, useState } from "react";
+import { AlertTriangle, ArrowRight, CarFront, MapPin } from "lucide-react";
+import { VehicleIcon } from "../ui/presentation.jsx";
+import { isValidPlate, normalizePlate, plateFormat } from "../ui/plate.js";
 
-const EntryForm = ({ onEntrySuccess, disabled }) => {
-  const [patente, setPatente] = useState("");
-  const [tipo, setTipo] = useState("AUTO");
-  const [status, setStatus] = useState("empty");
-  const [loading, setLoading] = useState(false);
-  const [towers, setTowers] = useState([]); // Nuevo estado para torres
-  const [torreId, setTorreId] = useState("");
+const categories = [
+  ["AUTO", "Auto"],
+  ["MOTO", "Moto"],
+  ["CAMIONETA", "Camioneta"],
+];
 
-  const analizarPatente = (valor) => {
-    const limpio = valor.replace(/[^A-Z0-9]/gi, "").toUpperCase();
-    if (limpio.length > 8) return;
-    setPatente(limpio);
-
-    const patronArgViejo = /^[A-Z]{3}\d{3}$/;
-    const patronArgNuevo = /^[A-Z]{2}\d{3}[A-Z]{2}$/;
-    const esAlfanumerico = /^(?=.*[A-Z])(?=.*\d)[A-Z0-9]{6,8}$/;
-
-    if (limpio === "") setStatus("empty");
-    else if (patronArgViejo.test(limpio) || patronArgNuevo.test(limpio))
-      setStatus("valid-arg");
-    else if (esAlfanumerico.test(limpio)) setStatus("special");
-    else setStatus("invalid");
-  };
-
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    if (status === "invalid" || status === "empty") return;
-    setLoading(true);
-    try {
-      await api.post("/parking/ingreso", {
-        patente: patente.toUpperCase(),
-        torre_id: parseInt(torreId),
-        tipo: tipo,
+export default function EntryForm({ towers, cashId, onSubmit, busy, pending, printOnRegister }) {
+  const [plate, setPlate] = useState("");
+  const [category, setCategory] = useState("AUTO");
+  const [tower, setTower] = useState("");
+  const plateRef = useRef(null);
+  const selectedTower = tower || String(towers[0]?.id || "");
+  const disabled = !cashId || !selectedTower || busy || pending;
+  const format = plateFormat(category);
+  const validPlate = isValidPlate(plate, category);
+  const showWarning = plate.length > 0 && !validPlate;
+  const initialFocusHandled = useRef(false);
+  useEffect(() => {
+    if (disabled || initialFocusHandled.current) return;
+    initialFocusHandled.current = true;
+    const active = document.activeElement;
+    if (document.querySelector("dialog[open]")) return;
+    if (active && active !== document.body && active !== document.documentElement) return;
+    plateRef.current?.focus();
+  }, [disabled]);
+  const submit = async (event) => {
+    event.preventDefault();
+    if (disabled || !validPlate) return;
+    const result = await onSubmit({
+      patente: plate.trim().toUpperCase(),
+      tipo: category,
+      torre_id: Number(selectedTower),
+      caja_id: cashId,
+    });
+    if (result) {
+      setPlate("");
+      requestAnimationFrame(() => {
+        if (!document.querySelector("dialog[open]")) plateRef.current?.focus();
       });
-      setPatente("");
-      setStatus("empty");
-      onEntrySuccess();
-    } catch (error) {
-      const errorMsg = error.response?.data?.detail;
-      // Si detail es un objeto o lista (error 422), lo convertimos a string legible
-      toast.error(
-        typeof errorMsg === "object"
-          ? JSON.stringify(errorMsg)
-          : errorMsg || "Error en ingreso",
-      );
-    } finally {
-      setLoading(false);
     }
   };
-
-  useEffect(() => {
-    const loadConfig = async () => {
-      try {
-        const res = await api.get("/parking/config"); // Recordá que este endpoint devuelve la sucursal con sus torres
-        setTowers(res.data.torres);
-        if (res.data.torres.length > 0 && !torreId) {
-          setTorreId(res.data.torres[0].id.toString()); // Seleccionamos la primera por defecto
-        }
-      } catch (err) {
-        console.error("Error cargando torres", err);
-      }
-    };
-    loadConfig();
-  }, []);
-
   return (
-    <section
-      className={`bg-white rounded-3xl lg:rounded-[2rem] shadow-xl shadow-slate-200/50 border border-slate-100 overflow-hidden, ${disabled ? "opacity-30 pointer-events-none" : ""}`}
-    >
-      <div className="p-5 lg:px-8 lg:py-6 border-b border-slate-100 bg-slate-50/50">
-        <h2 className="font-arvo text-base lg:text-lg font-bold text-slate-800 uppercase tracking-tight">
-          Ingreso de Vehículos
-        </h2>
+    <section className="sf-card sf-entry">
+      <div className="sf-section-heading">
+        <div>
+          <h2>
+            <CarFront size={22} /> Registrar ingreso
+          </h2>
+        </div>
       </div>
-
-      <div className="p-5 lg:p-8">
-        <form
-          onSubmit={handleSubmit}
-          /* MODIFICACIÓN: En Desktop (lg) usamos 4 columnas para que sea una sola fila. Gaps reducidos. */
-          className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-x-4 gap-y-6 lg:gap-y-0 items-end"
-        >
-          {/* Campo: Patente */}
-          <div className="relative">
-            <label className="block text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1.5 ml-1">
-              Patente
-            </label>
-            {/* MODIFICACIÓN: Altura reducida en desktop (lg:h-[48px]) para no empujar la tabla */}
-            <div className="relative h-[54px] lg:h-[48px]">
-              <input
-                type="text"
-                placeholder="ABC123"
-                className={`w-full h-full pl-4 pr-10 py-2 rounded-xl lg:rounded-2xl bg-slate-50 border-2 transition-all font-black text-lg lg:text-xl uppercase outline-none ${
-                  status === "valid-arg"
-                    ? "border-emerald-500 bg-emerald-50"
-                    : status === "special"
-                      ? "border-amber-400 bg-amber-50"
-                      : status === "invalid"
-                        ? "border-red-400 bg-red-50"
-                        : "border-transparent focus:border-indigo-500"
-                }`}
-                value={patente}
-                onChange={(e) => analizarPatente(e.target.value)}
-              />
-              <div className="absolute right-3 top-1/2 -translate-y-1/2">
-                {status === "valid-arg" && (
-                  <CheckCircle2 className="text-emerald-500" size={18} />
-                )}
-                {status === "special" && (
-                  <Globe className="text-amber-500" size={18} />
-                )}
-                {status === "invalid" && (
-                  <AlertCircle className="text-red-500" size={18} />
-                )}
-              </div>
+      <form onSubmit={submit} noValidate>
+        <fieldset disabled={disabled} className="sf-entry-fields">
+          <div className="sf-field sf-plate-field">
+            <label htmlFor="entry-plate">Patente</label>
+            <input
+              ref={plateRef}
+              id="entry-plate"
+              autoComplete="off"
+              spellCheck="false"
+              required
+              minLength={6}
+              maxLength={10}
+              pattern={format.pattern}
+              placeholder={format.placeholder}
+              aria-invalid={showWarning}
+              aria-describedby={showWarning ? "entry-plate-warning" : undefined}
+              value={plate}
+              onChange={(event) => setPlate(normalizePlate(event.target.value))}
+            />
+            {showWarning && (
+              <p className="sf-plate-warning" id="entry-plate-warning" role="status">
+                <AlertTriangle size={16} aria-hidden="true" />
+                <span>Formato inválido. Usá {format.examples}.</span>
+              </p>
+            )}
+          </div>
+          <div className="sf-field sf-category-field">
+            <span id="entry-category-label">Categoría</span>
+            <div className="sf-vehicle-options" role="radiogroup" aria-labelledby="entry-category-label">
+              {categories.map(([value, label]) => (
+                <label key={value} className={`sf-vehicle-option ${category === value ? "selected" : ""}`}>
+                  <input
+                    className="sf-vehicle-radio"
+                    type="radio"
+                    name="entry-category"
+                    value={value}
+                    checked={category === value}
+                    onChange={() => setCategory(value)}
+                  />
+                  <VehicleIcon category={value} size={24} />
+                  <span>{label}</span>
+                </label>
+              ))}
             </div>
           </div>
-
-          {/* Campo: Tipo */}
-          <div>
-            <label className="block text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1.5 ml-1">
-              Tipo de Vehículo
-            </label>
+          <label className="sf-field" htmlFor="entry-sector">
+            <span className="sf-icon-label"><MapPin size={16} aria-hidden="true" /> Sector</span>
             <select
-              className="w-full h-[54px] lg:h-[48px] px-4 rounded-xl lg:rounded-2xl bg-slate-50 border-2 border-transparent focus:border-indigo-500 outline-none font-bold text-slate-700 text-sm"
-              onChange={(e) => setTipo(e.target.value)}
+              id="entry-sector"
+              required
+              value={selectedTower}
+              onChange={(event) => setTower(event.target.value)}
             >
-              <option value="AUTO">🚗 Auto</option>
-              <option value="MOTO">🏍️ Moto</option>
-              <option value="CAMIONETA">🚐 Camioneta</option>
-            </select>
-          </div>
-
-          {/* Campo: Torre */}
-          <div>
-            <label className="block text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1.5 ml-1">
-              Torre
-            </label>
-            <select
-              className="w-full h-[54px] lg:h-[48px] px-4 border-2 border-transparent bg-slate-50 rounded-xl lg:rounded-2xl focus:border-indigo-500 font-bold outline-none text-slate-700 text-sm"
-              value={torreId}
-              onChange={(e) => setTorreId(e.target.value)}
-            >
-              {towers.map((t) => (
-                <option key={t.id} value={t.id}>
-                  Torre {t.numero}
+              {towers.map((item) => (
+                <option key={item.id} value={item.id}>
+                  Sector {item.numero}
                 </option>
               ))}
             </select>
-          </div>
-
-          {/* Botón de Acción */}
+          </label>
           <button
+            className="sf-button sf-primary"
+            disabled={disabled || !validPlate}
             type="submit"
-            disabled={
-              loading ||
-              status === "invalid" ||
-              status === "empty" ||
-              towers.length === 0
-            }
-            className={`btn-3d ${
-              loading ||
-              status === "invalid" ||
-              status === "empty" ||
-              towers.length === 0
-                ? "opacity-50 grayscale cursor-not-allowed"
-                : ""
-            }`}
           >
-            <div className="button-outer">
-              <div className="button-inner">
-                <span>
-                  {towers.length === 0
-                    ? "Sin Torres"
-                    : loading
-                      ? "..."
-                      : "Ingresar"}
-                </span>{" "}
-              </div>
-            </div>
+            {busy ? "Registrando…" : printOnRegister ? "Ingresar e imprimir" : "Registrar ingreso"}
+            <ArrowRight size={18} />
           </button>
-        </form>
-      </div>
+        </fieldset>
+      </form>
+      {!cashId && (
+        <p className="sf-help">
+          Se necesita una caja abierta para registrar el ingreso. Las consultas
+          siguen disponibles.
+        </p>
+      )}
     </section>
   );
-};
-
-export default EntryForm;
+}
