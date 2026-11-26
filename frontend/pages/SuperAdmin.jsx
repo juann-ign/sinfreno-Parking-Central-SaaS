@@ -11,6 +11,8 @@ import {
   X,
 } from "lucide-react";
 import { toast } from "sonner";
+import { newEmailInput, newPasswordInput, passwordHint } from "../ui/account-fields.js";
+import { errorMessage } from "../ui/format.js";
 
 const SuperAdmin = ({ onLogout }) => {
   const [stats, setStats] = useState(null);
@@ -38,7 +40,7 @@ const SuperAdmin = ({ onLogout }) => {
       setShowModal(false);
       loadStats();
     } catch (err) {
-      toast.error(err.response?.data?.detail || "Error en provisión", {
+      toast.error(errorMessage(err, "Error en provisión"), {
         id: loadingToast,
       });
     }
@@ -163,12 +165,12 @@ const SuperAdmin = ({ onLogout }) => {
               </div>
 
               <div className="space-y-2">
-                <label className="text-[10px] font-black text-slate-500 uppercase ml-1">
+                <label htmlFor="owner-email" className="text-[10px] font-black text-slate-500 uppercase ml-1">
                   Email del Dueño (Admin)
                 </label>
                 <input
-                  type="email"
-                  required
+                  {...newEmailInput}
+                  id="owner-email"
                   className="w-full p-4 bg-slate-800 rounded-2xl border border-slate-700 focus:border-indigo-500 outline-none font-bold text-indigo-400"
                   onChange={(e) =>
                     setForm({ ...form, email_admin: e.target.value })
@@ -177,17 +179,19 @@ const SuperAdmin = ({ onLogout }) => {
               </div>
 
               <div className="space-y-2">
-                <label className="text-[10px] font-black text-slate-500 uppercase ml-1">
+                <label htmlFor="owner-password" className="text-[10px] font-black text-slate-500 uppercase ml-1">
                   Contraseña Inicial
                 </label>
                 <input
-                  type="password"
-                  required
+                  {...newPasswordInput}
+                  id="owner-password"
+                  aria-describedby="owner-password-hint"
                   className="w-full p-4 bg-slate-800 rounded-2xl border border-slate-700 focus:border-indigo-500 outline-none font-bold"
                   onChange={(e) =>
                     setForm({ ...form, password_admin: e.target.value })
                   }
                 />
+                <p id="owner-password-hint" className="text-sm text-slate-300">{passwordHint}</p>
               </div>
 
               <button

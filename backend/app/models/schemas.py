@@ -1,5 +1,6 @@
 from pydantic import AliasChoices, BaseModel, ConfigDict, EmailStr, Field, field_validator, model_validator
 from app.core.access_policy import LOCAL_PERMISSIONS, OPERATOR_PERMISSIONS
+from app.core.account_credentials import AccountEmail, NewPassword
 from datetime import datetime
 from typing import Annotated, Optional, List, Literal, Dict
 from decimal import Decimal
@@ -70,7 +71,8 @@ class TorreCreate(TorreBase):
     sucursal_id: int
 
 class UsuarioCreate(UsuarioBase):
-    password: str
+    email: AccountEmail
+    password: NewPassword
     sucursal_id: Optional[int] = None
 
 class EstadiaCreate(BaseModel):
@@ -281,8 +283,8 @@ class FechaHeredadaRevision(BaseModel):
 class UserCreateInternal(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    email: EmailStr
-    password: str
+    email: AccountEmail
+    password: NewPassword
     rol: str = "OPERADOR"
     permisos: List[str] = Field(default_factory=lambda: ["ingreso", "salida"])
 
@@ -310,5 +312,5 @@ class UserCreateInternal(BaseModel):
 class TenantProvision(BaseModel):
     nombre_empresa: str
     cuit: str
-    email_admin: str
-    password_admin: str
+    email_admin: AccountEmail
+    password_admin: NewPassword

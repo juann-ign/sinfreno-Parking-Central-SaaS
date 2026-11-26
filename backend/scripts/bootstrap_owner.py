@@ -4,11 +4,11 @@ import argparse
 import getpass
 import sys
 
-from email_validator import validate_email
 from sqlalchemy import text
 from sqlalchemy.engine import make_url
 
 from app.core.config import settings
+from app.core.account_credentials import PASSWORD_HINT, account_email, new_password
 from app.core.database import SessionLocal
 from app.core.security import get_password_hash
 from app.models.db_models import Usuario
@@ -26,9 +26,9 @@ def main():
             raise ValueError("Database confirmation does not match")
         if not sys.stdin.isatty():
             raise ValueError("An interactive terminal is required")
-        email = validate_email(args.email, check_deliverability=False).normalized
-        password = getpass.getpass("Contraseña privada del propietario (mínimo 14 caracteres): ")
-        if len(password) < 14 or password != getpass.getpass("Repetir contraseña: "):
+        email = account_email.validate_python(args.email)
+        password = new_password.validate_python(getpass.getpass(f"Contraseña privada del propietario. {PASSWORD_HINT} "))
+        if password != getpass.getpass("Repetir contraseña: "):
             raise ValueError("Invalid password confirmation")
         with SessionLocal.begin() as db:
             db.execute(text("SELECT pg_advisory_xact_lock(735906152316)"))

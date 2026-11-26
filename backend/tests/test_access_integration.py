@@ -122,13 +122,50 @@ def test_manipulated_staff_fields_do_not_insert(client, body):
 @pytest.mark.parametrize("role", ["operador", "ADMIN"])
 def test_valid_local_user_inherits_branch(client, data, role):
     response = client.post(API + "/auth/users", headers=headers(client), json={
-        "email": "created@sf02a.example.com", "password": PASSWORD, "rol": role, "permisos": ["ingreso", "salida"]})
+        "email": "created@SF02A.EXAMPLE.COM", "password": PASSWORD, "rol": role, "permisos": ["ingreso", "salida"]})
     assert response.status_code == 200, response.text
     with SessionLocal() as db:
         user = db.query(m.Usuario).filter_by(email="created@sf02a.example.com").one()
         assert user.sucursal_id == data["branches"][0]
         assert user.rol == role.upper()
-    assert client.post(API + "/auth/login", data={"username": "created@sf02a.example.com", "password": PASSWORD}).status_code == 200
+    assert client.post(API + "/auth/login", data={"username": "created@SF02A.EXAMPLE.COM", "password": PASSWORD}).status_code == 200
+
+
+def test_existing_account_keeps_original_email_and_password(client, data):
+    from app.core.security import get_password_hash
+
+    # Legacy provisioning stored the raw address and permitted short passwords.
+    with SessionLocal.begin() as db:
+        user = db.get(m.Usuario, data["users"]["op_a1"])
+        user.email = "legado@SF02A.EXAMPLE.COM"
+        user.password_hash = get_password_hash("legado")
+    response = client.post(API + "/auth/login", data={"username": "legado@SF02A.EXAMPLE.COM", "password": "legado"})
+    assert response.status_code == 200
+    assert response.json()["user_info"]["email"] == "legado@SF02A.EXAMPLE.COM"
+
+
+@pytest.mark.parametrize(("path", "creator", "email_field", "password_field"), [
+    ("/auth/users", "admin_a1", "email", "password"),
+    ("/superadmin/provision", "root", "email_admin", "password_admin"),
+])
+def test_invalid_new_credentials_leave_no_records(client, path, creator, email_field, password_field):
+    def counts(db):
+        return [db.query(model).count() for model in (m.Empresa, m.Sucursal, m.Torre, m.Usuario)]
+
+    extra = {"nombre_empresa": "Prueba", "cuit": "TEST"} if creator == "root" else {}
+    auth = headers(client, creator)
+    with SessionLocal() as db:
+        before = counts(db)
+    for email, password, invalid_field in [
+        ("email-invalido", PASSWORD, email_field),
+        ("cuenta@example.com", "too-short", password_field),
+    ]:
+        result = client.post(API + path, headers=auth, json={**extra, email_field: email, password_field: password})
+        assert result.status_code == 422
+        assert result.json()["detail"][0]["loc"] == ["body", invalid_field]
+        assert password not in result.text
+    with SessionLocal() as db:
+        assert counts(db) == before
 
 
 def test_jwt_claims_cannot_expand_database_identity(client, data):
@@ -159,12 +196,12 @@ def test_superadmin_only_explicit_global_routes(client):
 
 def test_superadmin_keeps_explicit_global_provisioning(client):
     result = client.post(API + "/superadmin/provision", headers=headers(client, "root"), json={
-        "nombre_empresa": "Synthetic provision", "cuit": "SF02A-NEW", "email_admin": "newadmin@sf02a.example.com", "password_admin": PASSWORD})
+        "nombre_empresa": "Synthetic provision", "cuit": "SF02A-NEW", "email_admin": "newadmin@SF02A.EXAMPLE.COM", "password_admin": PASSWORD})
     assert result.status_code == 200, result.text
     with SessionLocal() as db:
         user = db.query(m.Usuario).filter_by(email="newadmin@sf02a.example.com").one()
         assert user.rol == "ADMIN" and user.sucursal.empresa.nombre == "Synthetic provision"
-    logged = client.post(API + "/auth/login", data={"username": "newadmin@sf02a.example.com", "password": PASSWORD})
+    logged = client.post(API + "/auth/login", data={"username": "newadmin@SF02A.EXAMPLE.COM", "password": PASSWORD})
     assert logged.status_code == 200
 
 

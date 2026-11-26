@@ -3,9 +3,12 @@ import json
 import time
 
 from fastapi import FastAPI, HTTPException, Request, WebSocket, WebSocketDisconnect
+from fastapi.exception_handlers import request_validation_exception_handler
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from app.core.exceptions import SinfrenoException
+from app.core.account_credentials import PASSWORD_HINT
 from app.api.v1 import parking, auth, stats, cash, superadmin
 from app.core.config import settings
 from app.core.websocket_manager import manager
@@ -115,6 +118,25 @@ async def websocket_endpoint(websocket: WebSocket, sucursal_id: int):
 @app.get("/")
 def health_check():
     return {"status": "online", "version": "v1"}
+
+
+@app.exception_handler(RequestValidationError)
+async def account_validation_errors(request: Request, exc: RequestValidationError):
+    if request.scope.get("endpoint") not in {auth.create_staff_user, superadmin.provision_tenant}:
+        return await request_validation_exception_handler(request, exc)
+
+    # A model-level error can contain the entire body, including its password.
+    detail = []
+    for error in exc.errors():
+        field = error["loc"][-1]
+        message = error["msg"]
+        if field in {"password", "password_admin"}:
+            message = PASSWORD_HINT
+        elif field in {"email", "email_admin"}:
+            message = "Ingresá un email válido."
+        detail.append({"loc": error["loc"], "type": error["type"], "msg": message})
+    return JSONResponse(status_code=422, content={"detail": detail})
+
 
 @app.exception_handler(SinfrenoException)
 async def sinfreno_exception_handler(request: Request, exc: SinfrenoException):

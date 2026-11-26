@@ -1,8 +1,10 @@
 from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordRequestForm
+from pydantic import ValidationError
 from sqlalchemy.orm import Session
 from app.api import dependencies
 from app.core import security
+from app.core.account_credentials import account_email
 from app.models import db_models, schemas
 from app.services.audit_service import registrar_evento
 
@@ -36,14 +38,27 @@ def user_info(user):
 def read_current_user(current_user: db_models.Usuario = Depends(dependencies.get_current_user)):
     return user_info(current_user)
 
+
+def find_login_user(db: Session, email: str):
+    users = db.query(db_models.Usuario)
+    exact = users.filter_by(email=email).first()
+    if exact is not None:
+        return exact  # Historical addresses may retain their original domain spelling.
+    try:
+        normalized = account_email.validate_python(email)
+    except ValidationError:
+        return None
+    if normalized != email:
+        return users.filter_by(email=normalized).first()
+    return None
+
+
 @router.post("/login")
 def login(
     db: Session = Depends(dependencies.get_db),
     form_data: OAuth2PasswordRequestForm = Depends()
 ):
-    user = db.query(db_models.Usuario).filter(
-        db_models.Usuario.email == form_data.username
-    ).first()
+    user = find_login_user(db, form_data.username)
 
     if not user or not user.activo or not security.verify_password(form_data.password, user.password_hash):
         raise HTTPException(
@@ -60,7 +75,7 @@ def login(
     }
 @router.post("/discovery")
 def discover_tenant(email: str, db: Session = Depends(dependencies.get_db)):
-    user = db.query(db_models.Usuario).filter(db_models.Usuario.email == email).first()
+    user = find_login_user(db, email)
     
     # Si el usuario no existe O no tiene sucursal (es SuperAdmin)
     if not user or not user.activo or not user.sucursal:

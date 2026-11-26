@@ -3,6 +3,7 @@ import { Plus, UserRound } from "lucide-react";
 import api from "../api/axios.js";
 import { useAuth } from "../src/context/useAuth.js";
 import { errorMessage } from "../ui/format.js";
+import { newEmailInput, newPasswordInput, passwordHint } from "../ui/account-fields.js";
 import PageHeader from "../components/PageHeader.jsx";
 import Dialog from "../components/Dialog.jsx";
 
@@ -47,8 +48,7 @@ function CreateUser({ onClose, onCreated }) {
         <label className="sf-field">
           Email
           <input
-            type="email"
-            required
+            {...newEmailInput}
             data-autofocus
             value={form.email}
             onChange={(event) =>
@@ -58,12 +58,10 @@ function CreateUser({ onClose, onCreated }) {
           />
         </label>
         <label className="sf-field">
-          Contraseña temporal
+          Contraseña inicial
           <input
-            type="password"
-            autoComplete="new-password"
-            required
-            minLength={8}
+            {...newPasswordInput}
+            aria-describedby="staff-password-hint"
             value={form.password}
             onChange={(event) =>
               setForm({ ...form, password: event.target.value })
@@ -71,6 +69,7 @@ function CreateUser({ onClose, onCreated }) {
             disabled={busy}
           />
         </label>
+        <p className="sf-help" id="staff-password-hint">{passwordHint}</p>
         <label className="sf-field">
           Rol local
           <select
