@@ -135,6 +135,10 @@ jobs:
         run: >-
           node scripts/test-production-runtime.mjs --confirm-disposable
           --frontend-image sinfreno-release-frontend-static:20261115
+      - name: Verify Render Docker startup with a private TLS PostgreSQL fixture
+        run: |
+          image=$(docker --context desktop-linux build -q --build-arg INSTALL_DEV=false backend)
+          sh scripts/test-render-runtime.sh "$image"
       - name: Remove only this job's disposable resources and private files
         if: ${{ always() }}
         env:
