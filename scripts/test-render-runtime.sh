@@ -18,7 +18,7 @@ cleanup() {
 }
 trap cleanup EXIT
 MSYS_NO_PATHCONV=1 openssl req -new -x509 -newkey rsa:2048 -nodes -days 1 -subj "/CN=$db_host" \
-    -addext "subjectAltName=DNS:$db_host" -keyout "$work/db.key" -out "$work/db.crt" 2>/dev/null
+    -addext "subjectAltName=DNS:$db_host" -keyout "$mount_dir/db.key" -out "$mount_dir/db.crt" 2>/dev/null
 chmod 644 "$work/db.crt"
 net_id=$(docker_qa network create --internal "$id")
 POSTGRES_PASSWORD=$(openssl rand -hex 24)
