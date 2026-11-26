@@ -71,10 +71,18 @@ services:
 
   gateway:
     image: caddy:2-alpine
+    environment:
+      SITE_ADDRESS: localhost:8443
     ports:
       - "127.0.0.1:${PRODUCTION_QA_HTTPS_PORT:?Use the production QA runner}:8443"
     volumes:
-      - ./Caddyfile.qa:/etc/caddy/Caddyfile:ro
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - type: bind
+        source: ${DEMO_CLIENT_CA_FILE:?Use the production QA runner}
+        target: /etc/caddy/demo-client-ca.pem
+        read_only: true
+        bind:
+          create_host_path: false
       - caddy_data:/data
       - caddy_config:/config
     depends_on:

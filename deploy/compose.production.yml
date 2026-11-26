@@ -73,6 +73,12 @@ services:
       - "443:443"
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - type: bind
+        source: ${DEMO_CLIENT_CA_FILE:?Set the absolute path to the invitation CA public certificate}
+        target: /etc/caddy/demo-client-ca.pem
+        read_only: true
+        bind:
+          create_host_path: false
       - caddy_data:/data
       - caddy_config:/config
     depends_on:

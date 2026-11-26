@@ -30,7 +30,7 @@ No se encontró hosting de aplicación configurado en el repositorio: GitHub tie
 
 Archivos: `deploy/compose.production.yml`, `deploy/Caddyfile`, `deploy/production.env.example`, `frontend/Dockerfile.production` y `frontend/nginx.production.conf`.
 
-1. Copiar `deploy/production.env.example` a `deploy/production.env` fuera de Git y completar en el host elegido: dominio, contraseña PostgreSQL, URL de conexión con contraseña codificada para URL, clave JWT aleatoria propia y lista JSON del origen HTTPS exacto.
+1. Copiar `deploy/production.env.example` a `deploy/production.env` fuera de Git. Completar `SITE_ADDRESS` con el nombre DNS sin esquema, `DEMO_CLIENT_CA_FILE` con la ruta absoluta del PEM público de invitaciones, la contraseña PostgreSQL, la URL de conexión con contraseña codificada para URL, la clave JWT y la lista JSON del origen HTTPS exacto.
 2. Generar la clave con un gestor de secretos o `python -c "import secrets; print(secrets.token_urlsafe(48))"` en una terminal privada. No pegarla en documentación, commits o argumentos de build.
 3. Verificar `docker compose --env-file deploy/production.env -p sinfreno-production -f deploy/compose.production.yml config --quiet`. Evitar imprimir `config` completo porque muestra variables resueltas.
 4. Una vez autorizada la publicación, el comando preparado es `docker compose --env-file deploy/production.env -p sinfreno-production -f deploy/compose.production.yml up -d --build --wait`. Requiere DNS y puertos 80/443 accesibles para obtener el certificado. API y PostgreSQL no publican puertos.
@@ -43,6 +43,48 @@ La red privada `172.30.250.0/28` fija Caddy `.2`, Nginx `.3` y backend `.4`. Cad
 Se conserva un solo worker: las salas WS viven en memoria. Escalar procesos requeriría otro diseño de distribución de eventos. Los tags base de imágenes deben registrarse por digest al preparar una publicación concreta. La configuración local no acredita emisión de certificado, WSS público, firewall ni respaldo externo.
 
 Después de desplegar, verificar certificado/origen, login, sesión, PDF autenticado, evento real entre terminales, cotización/confirmación/reintento y restauración. Mantener la cuenta global privada y acordar explícitamente qué perfil de demo se comparte.
+
+### Primer acceso por invitación
+
+El candidato usa **certificados personales de corta duración**. Caddy verifica el certificado del visitante antes de servir el sitio, recibir un intento de login o abrir un WebSocket. Luego Sinfreno pide la cuenta del operador y aplica sus permisos habituales. Sólo Caddy publica puertos. El 80 atiende la redirección a HTTPS y la emisión del certificado del servidor. El DNS debe apuntar a Caddy directamente o mediante un balanceador TCP que preserve la conexión TLS hasta Caddy. [Autenticación de clientes en Caddy](https://caddyserver.com/docs/caddyfile/directives/tls#client-authentication)
+
+**Preparar la autoridad de invitaciones una vez.** En una terminal privada con OpenSSL, en el equipo del emisor y fuera del repo, crear un directorio nuevo. OpenSSL pide una contraseña para cifrar la clave de firma. Conservar esa clave y su contraseña en custodia privada.
+
+```sh
+umask 077
+mkdir -m 700 sinfreno-invitaciones && cd sinfreno-invitaciones
+openssl req -new -x509 -newkey rsa:3072 -sha256 -days 365 \
+  -subj "/CN=Sinfreno CA de invitaciones" \
+  -addext "basicConstraints=critical,CA:TRUE,pathlen:0" \
+  -addext "keyUsage=critical,keyCertSign,cRLSign" \
+  -keyout ca.key -out ca.pem
+```
+
+Copiar **sólo `ca.pem`** a un archivo del host legible por Caddy y establecer su ruta absoluta en `DEMO_CLIENT_CA_FILE`. El certificado HTTPS del sitio lo obtiene Caddy con el dominio configurado.
+
+**Emitir una invitación.** Desde el directorio de la autoridad, crear una carpeta nueva por visitante y dispositivo. Este ejemplo emite una invitación por siete días. OpenSSL solicita las contraseñas de las claves y una para proteger el archivo `.p12` que recibe el visitante.
+
+```sh
+mkdir -m 700 visita-01 && cd visita-01
+openssl req -new -newkey rsa:2048 -subj "/CN=Sinfreno visita 01" \
+  -keyout visita.key -out visita.csr
+printf '%s\n' 'basicConstraints=critical,CA:FALSE' 'keyUsage=critical,digitalSignature' \
+  'extendedKeyUsage=clientAuth' > visita.ext
+openssl x509 -req -in visita.csr -CA ../ca.pem -CAkey ../ca.key \
+  -days 7 -sha256 -extfile visita.ext -out visita.pem
+openssl verify -purpose sslclient -CAfile ../ca.pem visita.pem
+openssl pkcs12 -export -in visita.pem -inkey visita.key -name "Sinfreno visita 01" -out visita.p12
+```
+
+1. Entregar el `.p12` al invitado por un canal privado y la contraseña por otro. El invitado importa el archivo como certificado **personal** en su sistema o navegador, abre el dominio HTTPS y selecciona su certificado.
+2. Entregar por separado una cuenta OPERADOR individual de la sucursal ficticia. El certificado abre el acceso al login. La cuenta determina qué puede hacer dentro de Sinfreno.
+3. Desde otra red, probar el dominio en un perfil sin certificado y confirmar el rechazo TLS antes del login. Desde el equipo invitado verificar el sitio, la sesión y los eventos WSS entre terminales. Registrar el resultado antes de anunciar la URL.
+
+Para renovar, emitir otra invitación y entregarla por el mismo canal. El registro privado de emisión debe indicar dispositivo, titular y vencimiento. Ante pérdida o retiro urgente del acceso, detener el gateway mientras se reemplaza la autoridad por otra nueva y se emiten invitaciones a los dispositivos que continúan autorizados. Esta configuración confía en la CA completa hasta el vencimiento y no consulta una lista de certificados revocados. Con el nuevo PEM ya instalado, recrear sólo el gateway para que vuelva a leerlo y se cierren las conexiones anteriores:
+
+```sh
+docker compose --env-file deploy/production.env -p sinfreno-production -f deploy/compose.production.yml up -d --no-deps --force-recreate gateway
+```
 
 ### Ensayo local de HTTPS y proxies
 
@@ -62,13 +104,15 @@ El ensayo está preparado para usar sólo `release_restore_disposable` y un proy
 
 ## CI y dependencias
 
-La variante real del backend de producción se verifica, además, con:
+El ensayo de la variante productiva requiere OpenSSL 3 en el equipo que ejecuta el script. En Windows se puede indicar la ruta de OpenSSL de Git con `$env:OPENSSL_BIN = "C:\Program Files\Git\usr\bin\openssl.exe"`. Con la imagen estática disponible:
 
 ```powershell
 node scripts/test-production-runtime.mjs --confirm-disposable --frontend-image sinfreno-release-frontend-static:20261115
 ```
 
 El runner construye `INSTALL_DEV=false` y ejecuta `APP_ENV=production` sobre PostgreSQL vacío en un proyecto nuevo con nonce, secretos efímeros y puertos sólo loopback15178/15179. Verifica migraciones, cero cuentas automáticas, UID10001, ausencia de pytest/pip-audit, `pip check` y rechazo del seed de demo. El fixture externo vive fuera del contexto de la imagen, exige identidad/nonce de la base y no habilita seed productivo. Prueba autenticación, ingreso/cotización/cobro, reintento/recuperación, PDF, cierre y WSS con CA y hostname verificados. Limpia sólo sus recursos y conserva un informe JSON sin secretos en `.recovery/`. El15/11 este comando pasó localmente; la CI correspondiente se registra por separado. No despliega la aplicación.
+
+Para verificar la restricción del candidato, el mismo runner carga el **Caddyfile de producción**, genera una autoridad efímera y ensaya tres clientes. Comprueba rechazo TLS en la página, el login y el WebSocket tanto sin certificado como con certificado ajeno. El cliente invitado puede cargar la página, autenticarse y usar WSS. También verifica los puertos publicados en el Compose productivo.
 
 `.github/workflows/quality.yml` está preparada con Actions fijadas por SHA oficial, permisos de lectura, Node 22 y Python 3.11, instalación desde lock npm, lint/build/suite frontend completa, PostgreSQL descartable, migraciones, suite backend completa y auditorías npm/Python. Rechaza runs sin pruebas o con skips. No publica ni despliega. Sólo un run observado en GitHub permite afirmar que Actions pasó; las verificaciones locales se registran por separado.
 

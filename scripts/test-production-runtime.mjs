@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { chmodSync, existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, readFileSync, readdirSync, rmdirSync, unlinkSync, writeFileSync } from "node:fs";
 import http from "node:http";
 import https from "node:https";
 import net from "node:net";
@@ -23,6 +23,7 @@ const nonce = randomBytes(12).toString("hex");
 const project = `sinfreno-production-qa-${Date.now()}-${nonce}`;
 const envPath = resolve(root, `.recovery/production-qa-${nonce}.env`);
 const caPath = resolve(root, `.recovery/production-qa-${nonce}.crt`);
+const invitationDir = resolve(root, `.recovery/production-qa-clients-${nonce}`);
 const reportPath = resolve(root, `.recovery/production-qa-${nonce}.json`);
 const backendTag = options["backend-image"] || `${project}:runtime`;
 const secretKey = randomBytes(48).toString("hex");
@@ -33,6 +34,7 @@ const composeArgs = ["compose", "--env-file", envPath, "-p", project, "-f", reso
 const createdFiles = new Set();
 const helperNames = new Set();
 let resourcesCreated = false;
+let invitationDirCreated = false;
 let builtImage = "";
 
 function safeDiagnostic(value) {
@@ -85,17 +87,48 @@ function availablePort(port) {
     server.listen(Number(port), "127.0.0.1", () => server.close(accept));
   });
 }
-function request(secure, path, { method = "GET", headers = {}, body, ca } = {}) {
+function generateInvitations() {
+  mkdirSync(invitationDir, { mode: 0o700 }); // Exclusive to this invocation.
+  invitationDirCreated = true;
+  const openssl = (...args) => execFileSync(process.env.OPENSSL_BIN || "openssl", args, {
+    cwd: invitationDir, stdio: ["ignore", "ignore", "pipe"], windowsHide: true,
+  });
+  openssl("req", "-new", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "1", "-subj", "/CN=Sinfreno QA invitation CA",
+    "-addext", "basicConstraints=critical,CA:TRUE", "-addext", "keyUsage=critical,keyCertSign",
+    "-keyout", "ca.key", "-out", "ca.pem");
+  openssl("req", "-new", "-newkey", "rsa:2048", "-nodes", "-subj", "/CN=Invited QA client", "-keyout", "client.key", "-out", "client.csr");
+  writeFileSync(resolve(invitationDir, "client.ext"), "basicConstraints=CA:FALSE\nkeyUsage=digitalSignature\nextendedKeyUsage=clientAuth\n");
+  const sign = ["x509", "-req", "-in", "client.csr", "-set_serial", "2", "-days", "1", "-extfile", "client.ext"];
+  openssl(...sign, "-CA", "ca.pem", "-CAkey", "ca.key", "-out", "client.pem");
+  openssl(...sign, "-signkey", "client.key", "-out", "untrusted.pem");
+  const read = (name) => readFileSync(resolve(invitationDir, name), "utf8");
+  return { key: read("client.key"), invited: read("client.pem"), untrusted: read("untrusted.pem") };
+}
+
+function checkPublicPorts() {
+  const config = JSON.parse(docker(["compose", "--env-file", envPath, "-f", resolve(root, "deploy/compose.production.yml"), "config", "--format", "json"]));
+  for (const [service, spec] of Object.entries(config.services)) {
+    assert.notEqual(spec.network_mode, "host", `${service} exposes the host network`);
+    const ports = (spec.ports || []).map(({ published, target, protocol }) => `${published}:${target}/${protocol}`).sort();
+    assert.deepEqual(ports, service === "gateway" ? ["443:443/tcp", "80:80/tcp"] : [], `Unexpected public ports for ${service}`);
+  }
+}
+
+function request(secure, path, { method = "GET", headers = {}, body, ca, cert, key } = {}) {
   return new Promise((accept, reject) => {
     const port = Number(options[secure ? "https-port" : "http-port"]);
     const req = (secure ? https : http).request({
       hostname: "127.0.0.1", port, servername: secure ? "localhost" : undefined,
-      path, method, ca, rejectUnauthorized: true,
+      path, method, ca, cert, key, agent: false, rejectUnauthorized: true,
       headers: { Host: `localhost:${port}`, ...headers }, timeout: 15000,
     }, (response) => {
       const chunks = [];
       response.on("data", (chunk) => chunks.push(chunk));
       response.on("end", () => accept({ status: response.statusCode, headers: response.headers, body: Buffer.concat(chunks) }));
+    });
+    req.once("upgrade", (response, socket) => {
+      socket.destroy();
+      accept({ status: response.statusCode, headers: response.headers, body: Buffer.alloc(0) });
     });
     req.on("error", reject);
     req.on("timeout", () => req.destroy(new Error("Production QA request timed out")));
@@ -112,10 +145,22 @@ function fixture(action, stayId) {
     "-", action, ...(stayId ? [String(stayId)] : [])], readFileSync(resolve(root, "deploy/scripts/production-qa-fixture.py"), "utf8")));
 }
 
-async function exercise(ca, data) {
-  const api = (path, options = {}) => request(true, `/api/v1${path}`, { ca, ...options });
+async function exercise(ca, data, clients) {
+  const tls = { ca, cert: clients.invited, key: clients.key };
+  const api = (path, options = {}) => request(true, `/api/v1${path}`, { ...tls, ...options });
+  for (const client of [{ ca }, { ca, cert: clients.untrusted, key: clients.key }]) {
+    for (const [path, options] of [
+      ["/", {}],
+      ["/api/v1/auth/login", { method: "POST" }],
+      [`/ws/${data.branch}`, { headers: { Connection: "Upgrade", Upgrade: "websocket", "Sec-WebSocket-Key": randomBytes(16).toString("base64"), "Sec-WebSocket-Version": "13" } }],
+    ]) {
+      await assert.rejects(request(true, path, { ...client, ...options }), (error) =>
+        /^ERR_SSL_.*ALERT_(?:CERTIFICATE_REQUIRED|UNKNOWN_CA|BAD_CERTIFICATE)$/.test(error.code),
+      `Expected TLS client authentication rejection for ${path}`);
+    }
+  }
   const check = (response, status, operation) => assert.equal(response.status, status, `${operation}: unexpected HTTP status`);
-  check(await request(true, "/", { ca }), 200, "static frontend");
+  check(await request(true, "/", tls), 200, "invited static frontend");
   check(await api("/parking/config"), 401, "anonymous read rejected");
   for (const spoofed of [undefined, "http", "https, http"]) {
     const response = await api("/auth/login/", { method: "POST", body: "", headers: spoofed ? { "X-Forwarded-Proto": spoofed } : {} });
@@ -193,9 +238,12 @@ async function exercise(ca, data) {
   const backend = compose("ps", "-q", "backend");
   docker(["cp", caPath, `${backend}:/tmp/production-qa-ca.crt`]);
   const wssCode = [
-    "import asyncio,json,ssl,sys,websockets",
+    "import asyncio,json,ssl,sys,tempfile,websockets",
     "info=json.load(sys.stdin)",
     "context=ssl.create_default_context(cafile='/tmp/production-qa-ca.crt')",
+    "with tempfile.NamedTemporaryFile() as identity:",
+    "    identity.write((info['cert']+info['key']).encode()); identity.flush()",
+    "    context.load_cert_chain(identity.name)",
     "async def check():",
     "    async with websockets.connect('wss://localhost:8443/ws/'+str(info['branch']), host='gateway', port=8443, ssl=context, server_hostname='localhost', origin=info['origin']) as ws:",
     "        await ws.send(json.dumps({'type':'authenticate','token':info['token']}))",
@@ -205,8 +253,9 @@ async function exercise(ca, data) {
     "    print('Authenticated production WSS, CA and hostname verified')",
     "asyncio.run(check())",
   ].join("\n");
-  docker([...composeArgs, "exec", "-T", "backend", "python", "-c", wssCode], JSON.stringify({ token: operator.access_token, branch: data.branch, origin }));
-  return { auth: true, cashOpen: true, cashCloseAndReplay: true, entryAndReplay: true, quoteAmount: 1000, confirmationReplayAndRecovery: true, receiptPdf: true, authenticatedWss: true, ...proof };
+  docker([...composeArgs, "exec", "-T", "backend", "python", "-c", wssCode], JSON.stringify({ token: operator.access_token, branch: data.branch, origin, cert: clients.invited, key: clients.key }));
+  return { requiredClientCertificate: true, untrustedCertificateRejected: true, publicPortsVerified: true,
+    auth: true, cashOpen: true, cashCloseAndReplay: true, entryAndReplay: true, quoteAmount: 1000, confirmationReplayAndRecovery: true, receiptPdf: true, authenticatedWss: true, ...proof };
 }
 
 async function cleanup() {
@@ -235,6 +284,10 @@ async function cleanup() {
     docker(["image", "rm", backendTag]);
   }
   for (const path of createdFiles) if (existsSync(path)) unlinkSync(path);
+  if (invitationDirCreated) {
+    for (const file of readdirSync(invitationDir)) unlinkSync(resolve(invitationDir, file));
+    rmdirSync(invitationDir);
+  }
 }
 
 async function main() {
@@ -250,6 +303,8 @@ async function main() {
   mkdirSync(resolve(root, ".recovery"), { recursive: true });
   const env = [
     `PRODUCTION_QA_RUN=${nonce}`, `PRODUCTION_QA_PROJECT=${project}`,
+    "SITE_ADDRESS=localhost:8443", `POSTGRES_PASSWORD=${databasePassword}`,
+    `DEMO_CLIENT_CA_FILE=${resolve(invitationDir, "ca.pem").replaceAll("\\", "/")}`,
     `PRODUCTION_QA_BACKEND_IMAGE=${backendTag}`, `PRODUCTION_QA_FRONTEND_IMAGE=${options["frontend-image"]}`,
     `PRODUCTION_QA_DB_PASSWORD=${databasePassword}`, `PRODUCTION_QA_PASSWORD=${fixturePassword}`,
     `PRODUCTION_QA_HTTP_PORT=${options["http-port"]}`, `PRODUCTION_QA_HTTPS_PORT=${options["https-port"]}`,
@@ -261,6 +316,8 @@ async function main() {
   createdFiles.add(envPath);
   let runError;
   try {
+    const clients = generateInvitations();
+    checkPublicPorts();
     console.log(`Production QA project ${project}; fresh DB, loopback ${options["http-port"]}/${options["https-port"]}.`);
     if (!options["backend-image"]) {
       docker([...composeArgs, "build", "backend"], undefined, 900000);
@@ -293,7 +350,7 @@ async function main() {
       catch (error) { if (attempt === 19) throw error; await sleep(500); }
     }
     chmodSync(caPath, 0o644); // Public CA only; allows the non-root API WSS verifier to read it.
-    const result = await exercise(readFileSync(caPath), data);
+    const result = await exercise(readFileSync(caPath), data, clients);
     const report = { passed: true, project, backendImage: docker(["image", "inspect", "--format", "{{.Id}}", backendTag]),
       productionBuildPerformed: !options["backend-image"], buildInstallDev: options["backend-image"] ? null : false,
       ...runtimeProof, pipCheck: true, emptyDatabaseBeforeMigrations: true, automaticUsers: 0,
