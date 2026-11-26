@@ -1,0 +1,51 @@
+# yaml-language-server: $schema=https://render.com/schema/render.yaml.json
+services:
+  - type: web
+    name: sinfreno-demo-api
+    runtime: docker
+    rootDir: backend
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    plan: free
+    region: virginia
+    numInstances: 1
+    branch: release/mvp-publico-2026-11-26
+    autoDeployTrigger: "off"
+    healthCheckPath: /
+    envVars:
+      - key: APP_ENV
+        value: production
+      - key: INSTALL_DEV
+        value: "false"
+      - key: DATABASE_URL
+        sync: false
+      - key: SECRET_KEY
+        generateValue: true
+      - key: CORS_ORIGINS
+        sync: false
+      - key: AUTH_RATE_LIMIT_ENABLED
+        value: "true"
+  - type: web
+    name: sinfreno-demo-web
+    runtime: static
+    rootDir: frontend
+    buildCommand: npm ci && npm run build
+    staticPublishPath: ./dist
+    branch: release/mvp-publico-2026-11-26
+    autoDeployTrigger: "off"
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html
+    envVars:
+      - key: NODE_VERSION
+        value: "22.23.3"
+      - key: SKIP_INSTALL_DEPS
+        value: "true"
+      - key: VITE_RENDER_DEMO
+        value: "true"
+      - key: VITE_BACKEND_URL
+        fromService:
+          type: web
+          name: sinfreno-demo-api
+          envVarKey: RENDER_EXTERNAL_URL

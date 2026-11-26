@@ -26,6 +26,12 @@ jobs:
       - run: npm run lint
       - run: npm test
       - run: npm run build
+      - name: Build the split-origin Render static site
+        run: npm run build
+        env:
+          VITE_RENDER_DEMO: 'true'
+          # Compile-only fixture. This job neither contacts nor deploys this host.
+          VITE_BACKEND_URL: 'https://static-build-fixture.onrender.com'
       - run: npm audit
       - run: npm audit --omit=dev
 

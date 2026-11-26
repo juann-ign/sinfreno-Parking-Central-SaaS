@@ -20,4 +20,5 @@ __pycache__/
 parking.db
 
 # Recursos descartables de recuperación (cachés, logs y evidencia local)
-.recovery/
+**/.recovery/*
+!/.recovery/render-neon.private.env.example
