@@ -2,7 +2,7 @@
 
 Sinfreno es una aplicación web para cocheras que cobran por tiempo de estadía. El operador registra la patente al entrar y usa el ticket para encontrar el vehículo al salir. Al terminar el turno, el administrador puede ver qué vehículos siguen adentro, cuánto se cobró y cuánto efectivo debería haber en el cajón.
 
-**Proyecto de portfolio full stack** desarrollado con React, FastAPI y PostgreSQL. Se puede probar localmente con dos sucursales ficticias. La próxima validación es un piloto con operadores y una ticketera real en La Plata.
+**Proyecto de portfolio full stack** desarrollado con React, FastAPI y PostgreSQL. Podés recorrer dos sucursales ficticias en tu propia máquina. La primera demo alojada será por invitación y todavía espera un host. [Versión vigente, verificaciones y acceso](docs/recovery/ESTADO_ACTUAL.md)
 
 [Recorrido del producto](#del-ingreso-al-cierre-de-caja) · [Arquitectura](#cómo-está-construido) · [Pruebas](#qué-se-probó) · [Probar la demo](#demo-local-en-windows)
 
@@ -46,20 +46,24 @@ La API calcula los importes y verifica el usuario, sus permisos y su sucursal. C
 
 ## Qué se probó
 
+El candidato del 26/11 aprobó **161 pruebas de backend y 47 de frontend**, sin omisiones. Las pruebas nuevas cubren altas de usuarios y empresas, contraseñas inválidas y correos heredados. El acceso por invitación se ensayó con certificados reales. [Resultados del candidato](docs/recovery/ESTADO_ACTUAL.md)
+
+### Checkpoint auditado en develop
+
 | Verificación | Evidencia |
 | --- | --- |
 | **150 pruebas de backend** con PostgreSQL real | Tarifas, permisos por sucursal, operaciones simultáneas y recuperación ante fallos. [Pruebas de la API](backend/tests/) |
 | **45 pruebas de frontend** | Sesión, intentos pendientes, validación de patentes y búsqueda por ticket. [Frontend](frontend/README.md) |
 | **6 recorridos de punta a punta** en Edge con la API local | Ingreso por teclado, cotización y cobro, reimpresión, permisos y recuperación al perder una respuesta. [Pruebas de navegador](frontend/e2e/disposable-demo.spec.js) |
 
-Las cifras corresponden a la versión `998235f`. GitHub Actions verificó frontend, backend y el arranque de las imágenes con HTTPS, WebSocket seguro y restauración de un respaldo. Los seis recorridos de navegador se ejecutaron por separado en la demo de pruebas. [Ejecución de CI](https://github.com/juann-ign/sinfreno-Parking-Central-SaaS/actions/runs/44439762852) · [Registro de QA](docs/recovery/RELEASE_2026-11-15.md)
+GitHub Actions también verificó las imágenes, HTTPS/WSS y restauración en `develop` (`4186728`). Los seis recorridos de Edge se ejecutaron localmente sobre la entrega térmica del 18/11. [CI de la base integrada](https://github.com/juann-ign/sinfreno-Parking-Central-SaaS/actions/runs/45766285668) · [QA de la entrega térmica](docs/recovery/RELEASE_2026-11-15.md)
 
 ## Demo local en Windows
 
-Necesitás Git, Node.js 22.12 o posterior y Docker Desktop en modo de contenedores Linux. Desde PowerShell, cloná la **rama de portfolio** y prepará el entorno.
+Necesitás Git, Node.js 22.12 o posterior y Docker Desktop en modo de contenedores Linux. Para probar el candidato del 26/11 en una instalación nueva, abrí PowerShell y ejecutá lo siguiente.
 
 ```powershell
-git clone --branch release/portfolio-2026-11-15 https://github.com/juann-ign/sinfreno-Parking-Central-SaaS.git sinfreno
+git clone --branch release/mvp-publico-2026-11-26 https://github.com/juann-ign/sinfreno-Parking-Central-SaaS.git sinfreno
 cd sinfreno
 node scripts/init-release.mjs
 ```

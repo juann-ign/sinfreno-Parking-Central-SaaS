@@ -1,6 +1,6 @@
 # Sinfreno: caso de estudio y presentación
 
-Material de trabajo para portfolio. La evidencia ejecutada y los pendientes de QA están en [el registro de release](recovery/RELEASE_2026-11-15.md). No hay resultados comerciales, clientes ni mediciones de ahorro atribuidos a esta demo.
+Proyecto de portfolio con datos ficticios. Podés probar el circuito en una instalación local. El candidato para la primera demo alojada prevé acceso por invitación. La publicación y las mediciones en una cochera real siguen pendientes. [Versión, acceso y resultados actuales](recovery/ESTADO_ACTUAL.md)
 
 El 18/11/2026 se completó el recorrido en Edge contra el backend real. La
 [galería de cinco capturas](portfolio/README.md) muestra el estado observado,
@@ -58,14 +58,7 @@ La impresora física y la validación operativa con una cochera siguen pendiente
 
 ## Límites y aprendizaje
 
-El checkpoint de código `e60c66a` del 18/11 aprobó 149 tests de backend y 40 de frontend;
-los cuatro E2E adicionales se ejecutaron localmente con Edge y servicios reales.
-La CI también
-construye la imagen del backend sin herramientas de test y la arranca como
-producción sobre una base vacía: verifica cero cuentas automáticas y el circuito
-de operación/PDF/WSS con TLS. Estos resultados son de datos sintéticos y pruebas
-técnicas. El QA visual se documenta por separado; ninguno acredita resultados
-comerciales.
+El checkpoint integrado en `develop` (`4186728`) aprobó 150 pruebas de backend, 45 de frontend y un ensayo con imágenes de producción, respaldo, restauración y HTTPS/WSS. El QA local de la entrega térmica incluye seis recorridos en Edge con servicios reales. En el candidato `18177d8`, las pruebas automatizadas pasaron a **161 de backend y 47 de frontend**, todas ejecutadas. [CI del checkpoint](https://github.com/juann-ign/sinfreno-Parking-Central-SaaS/actions/runs/45766285668) · [QA local](recovery/RELEASE_2026-11-15.md) · [Candidato y despliegue](recovery/ESTADO_ACTUAL.md)
 
 La dificultad principal fue conectar permisos, dinero, tiempo y recuperación con las decisiones de la pantalla. Un botón deshabilitado ayuda al operador, pero la garantía necesita persistencia y controles del servidor. Una conexión abierta tampoco acredita aislamiento de eventos ni una descarga HTTP acredita calidad visual.
 

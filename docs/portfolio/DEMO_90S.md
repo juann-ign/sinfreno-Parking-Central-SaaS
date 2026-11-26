@@ -21,6 +21,15 @@ falla durante la grabación. El ensayo observado está documentado en el
 vista de impresión no acredita una impresión física. La revisión manual breve
 pendiente se consulta únicamente en ese registro.
 
+## Preparar la sucursal de invitados
+
+Para la primera demo alojada, el responsable usa una instalación exclusiva con datos ficticios. El certificado de invitación permite llegar al login. La cuenta de Sinfreno define qué puede hacer la persona en la sucursal. [Configuración del acceso](../deployment.md)
+
+1. En la instalación vacía, el responsable crea el SUPERADMIN privado según la guía. En **Nuevo Tenant**, da de alta la empresa ficticia y su administrador. El sistema crea la sede inicial y su primer sector.
+2. Con el ADMIN de esa sede, abre un turno y crea en **Equipo de la sucursal** una cuenta OPERADOR para el invitado con ingreso, salida y consulta de ocupación. Usa claves propias de esta instalación y entrega el acceso por canal privado.
+3. Antes de la visita, registra dos patentes ficticias y deja una estadía superar la cortesía configurada. Anota el número del ticket. El invitado puede ingresar un tercer vehículo, revisar un caso en cortesía, cotizar el anterior, confirmar el cobro y recuperar su comprobante.
+4. Entre visitas, el administrador revisa caja y capacidad. Completa las salidas de ejemplo desde el mostrador y carga nuevas estadías si hacen falta. Conserva el historial y repone la muestra con operaciones normales. Al terminar la invitación, desactiva el operador de esa persona desde **Equipo**.
+
 ## Borrador de LinkedIn — sin publicar
 
 Estoy desarrollando Sinfreno, un sistema de gestión para cocheras rotativas,

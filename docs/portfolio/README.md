@@ -21,11 +21,13 @@ usando la demo.
 | --- | --- |
 | [Operación](screenshots/01-operacion.png) | Sucursal, caja, ingreso por patente y vehículos activos. |
 | [Cotización](screenshots/02-cotizacion.png) | Importe del servidor, explicación, cortesía, vigencia y medio elegido. |
-| [Comprobante de salida](screenshots/03-comprobante-salida.png) | Egreso DEMO005, ARS 1.500 por QR y advertencias explícitas. |
+| [Tickets vigentes de ingreso, 58 mm](screenshots/ticket-ingreso-58mm.png) y [salida, 80 mm](screenshots/ticket-salida-80mm.png) | Muestras digitales del formato térmico. La [captura histórica del egreso DEMO005](screenshots/03-comprobante-salida.png) muestra la interfaz anterior. |
 | [Caja](screenshots/04-caja.png) | Turno #4: ARS 2.000 recaudados, ARS 500 esperados y contados, diferencia cero. |
 | [Historial](screenshots/05-historial.png) | Cuatro registros filtrados y acceso a sus comprobantes autorizados. |
 
 ## Qué se comprobó
+
+La base auditada del 26/11 pasó 150 pruebas de backend y 45 de frontend en CI. La entrega térmica del 18/11 suma seis E2E locales. Para probar la versión vigente y ver sus resultados, consultá la [ficha del candidato](../recovery/ESTADO_ACTUAL.md).
 
 El QA con Edge y backend real incluyó ingreso con Enter, actualización entre
 sesiones independientes, recuperación después de F5 y vencimiento real de la
