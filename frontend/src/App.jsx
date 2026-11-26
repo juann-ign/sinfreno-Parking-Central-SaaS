@@ -131,7 +131,7 @@ const RootNavigation = () => {
         path="/superadmin"
         element={
           user?.rol === "SUPERADMIN" ? (
-            <SuperAdmin />
+            <SuperAdmin onLogout={logout} />
           ) : (
             <Navigate to="/dashboard" />
           )

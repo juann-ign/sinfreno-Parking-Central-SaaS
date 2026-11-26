@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import api from "../api/axios";
 import {
   ShieldCheck,
+  LogOut,
   Plus,
   Building2,
   Users,
@@ -11,7 +12,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 
-const SuperAdmin = () => {
+const SuperAdmin = ({ onLogout }) => {
   const [stats, setStats] = useState(null);
   const [showModal, setShowModal] = useState(false);
   const [form, setForm] = useState({
@@ -60,12 +61,21 @@ const SuperAdmin = () => {
             </p>
           </div>
         </div>
-        <button
-          onClick={() => setShowModal(true)}
-          className="bg-indigo-600 hover:bg-indigo-500 text-white px-8 py-4 rounded-2xl font-black text-xs uppercase tracking-widest transition-all flex items-center gap-3 shadow-xl shadow-indigo-500/10 active:scale-95"
-        >
-          <Plus size={18} /> Nuevo Tenant
-        </button>
+        <div className="flex flex-wrap items-center gap-3">
+          <button
+            onClick={() => setShowModal(true)}
+            className="bg-indigo-600 hover:bg-indigo-500 text-white px-8 py-4 rounded-2xl font-black text-xs uppercase tracking-widest transition-all flex items-center gap-3 shadow-xl shadow-indigo-500/10 active:scale-95"
+          >
+            <Plus size={18} /> Nuevo Tenant
+          </button>
+          <button
+            type="button"
+            onClick={onLogout}
+            className="flex items-center gap-2 rounded-2xl border border-slate-600 px-5 py-4 text-xs font-bold uppercase tracking-widest hover:bg-slate-800"
+          >
+            <LogOut size={18} aria-hidden="true" /> Salir
+          </button>
+        </div>
       </header>
 
       {/* STATS GRID */}
