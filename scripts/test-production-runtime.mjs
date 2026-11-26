@@ -93,16 +93,19 @@ function generateInvitations() {
   const openssl = (...args) => execFileSync(process.env.OPENSSL_BIN || "openssl", args, {
     cwd: invitationDir, stdio: ["ignore", "ignore", "pipe"], windowsHide: true,
   });
-  openssl("req", "-new", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "1", "-subj", "/CN=Sinfreno QA invitation CA",
-    "-addext", "basicConstraints=critical,CA:TRUE", "-addext", "keyUsage=critical,keyCertSign",
-    "-keyout", "ca.key", "-out", "ca.pem");
-  openssl("req", "-new", "-newkey", "rsa:2048", "-nodes", "-subj", "/CN=Invited QA client", "-keyout", "client.key", "-out", "client.csr");
   writeFileSync(resolve(invitationDir, "client.ext"), "basicConstraints=CA:FALSE\nkeyUsage=digitalSignature\nextendedKeyUsage=clientAuth\n");
-  const sign = ["x509", "-req", "-in", "client.csr", "-set_serial", "2", "-days", "1", "-extfile", "client.ext"];
-  openssl(...sign, "-CA", "ca.pem", "-CAkey", "ca.key", "-out", "client.pem");
-  openssl(...sign, "-signkey", "client.key", "-out", "untrusted.pem");
-  const read = (name) => readFileSync(resolve(invitationDir, name), "utf8");
-  return { key: read("client.key"), invited: read("client.pem"), untrusted: read("untrusted.pem") };
+  function issueClient(issuer, client) {
+    // The same issuer DN lets both clients select a certificate when Caddy requests it.
+    // Only the first signing key corresponds to the CA mounted in Caddy.
+    openssl("req", "-new", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "1", "-subj", "/CN=Sinfreno QA invitation CA",
+      "-addext", "basicConstraints=critical,CA:TRUE", "-addext", "keyUsage=critical,keyCertSign",
+      "-keyout", issuer + ".key", "-out", issuer + ".pem");
+    openssl("req", "-new", "-newkey", "rsa:2048", "-nodes", "-subj", "/CN=" + client, "-keyout", client + ".key", "-out", client + ".csr");
+    openssl("x509", "-req", "-in", client + ".csr", "-CA", issuer + ".pem", "-CAkey", issuer + ".key",
+      "-set_serial", "2", "-days", "1", "-extfile", "client.ext", "-out", client + ".pem");
+    return { cert: readFileSync(resolve(invitationDir, client + ".pem"), "utf8"), key: readFileSync(resolve(invitationDir, client + ".key"), "utf8") };
+  }
+  return { invited: issueClient("ca", "invited"), untrusted: issueClient("foreign-ca", "untrusted") };
 }
 
 function checkPublicPorts() {
@@ -145,20 +148,23 @@ function fixture(action, stayId) {
     "-", action, ...(stayId ? [String(stayId)] : [])], readFileSync(resolve(root, "deploy/scripts/production-qa-fixture.py"), "utf8")));
 }
 
-async function exercise(ca, data, clients) {
-  const tls = { ca, cert: clients.invited, key: clients.key };
-  const api = (path, options = {}) => request(true, `/api/v1${path}`, { ...tls, ...options });
-  for (const client of [{ ca }, { ca, cert: clients.untrusted, key: clients.key }]) {
+async function checkRejectedClients(ca, clients, branchId) {
+  for (const [client, alert] of [[{}, "CERTIFICATE_REQUIRED"], [clients.untrusted, "UNKNOWN_CA"]]) {
     for (const [path, options] of [
       ["/", {}],
       ["/api/v1/auth/login", { method: "POST" }],
-      [`/ws/${data.branch}`, { headers: { Connection: "Upgrade", Upgrade: "websocket", "Sec-WebSocket-Key": randomBytes(16).toString("base64"), "Sec-WebSocket-Version": "13" } }],
+      [`/ws/${branchId}`, { headers: { Connection: "Upgrade", Upgrade: "websocket", "Sec-WebSocket-Key": randomBytes(16).toString("base64"), "Sec-WebSocket-Version": "13" } }],
     ]) {
-      await assert.rejects(request(true, path, { ...client, ...options }), (error) =>
-        /^ERR_SSL_.*ALERT_(?:CERTIFICATE_REQUIRED|UNKNOWN_CA|BAD_CERTIFICATE)$/.test(error.code),
-      `Expected TLS client authentication rejection for ${path}`);
+      await assert.rejects(request(true, path, { ca, ...client, ...options }),
+        (error) => error.code?.endsWith(`_ALERT_${alert}`), `Expected TLS alert ${alert} for ${path}`);
     }
   }
+}
+
+async function exercise(ca, data, clients) {
+  const tls = { ca, ...clients.invited };
+  const api = (path, options = {}) => request(true, `/api/v1${path}`, { ...tls, ...options });
+  await checkRejectedClients(ca, clients, data.branch);
   const check = (response, status, operation) => assert.equal(response.status, status, `${operation}: unexpected HTTP status`);
   check(await request(true, "/", tls), 200, "invited static frontend");
   check(await api("/parking/config"), 401, "anonymous read rejected");
@@ -253,7 +259,7 @@ async function exercise(ca, data, clients) {
     "    print('Authenticated production WSS, CA and hostname verified')",
     "asyncio.run(check())",
   ].join("\n");
-  docker([...composeArgs, "exec", "-T", "backend", "python", "-c", wssCode], JSON.stringify({ token: operator.access_token, branch: data.branch, origin, cert: clients.invited, key: clients.key }));
+  docker([...composeArgs, "exec", "-T", "backend", "python", "-c", wssCode], JSON.stringify({ token: operator.access_token, branch: data.branch, origin, ...clients.invited }));
   return { requiredClientCertificate: true, untrustedCertificateRejected: true, publicPortsVerified: true,
     auth: true, cashOpen: true, cashCloseAndReplay: true, entryAndReplay: true, quoteAmount: 1000, confirmationReplayAndRecovery: true, receiptPdf: true, authenticatedWss: true, ...proof };
 }
