@@ -1,6 +1,6 @@
 # Instalación, publicación preparada y recuperación
 
-El registro de ejecución y resultados está en [la release](recovery/RELEASE_2026-11-15.md). Estas instrucciones preparan una publicación; no acreditan una URL desplegada ni QA visual.
+Esta guía cubre la demo local y un servidor propio con Compose y certificados de cliente. Para el sitio estático de Render, la API Docker Free y PostgreSQL externo seguí la receta específica. [Render + Neon](deployment-render-neon.md) · [Estado y evidencia](recovery/ESTADO_ACTUAL.md)
 
 ## Desarrollo y demo local
 

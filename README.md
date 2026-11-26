@@ -2,7 +2,7 @@
 
 Sinfreno es una aplicación web para cocheras que cobran por tiempo de estadía. El operador registra la patente al entrar y usa el ticket para encontrar el vehículo al salir. Al terminar el turno, el administrador puede ver qué vehículos siguen adentro, cuánto se cobró y cuánto efectivo debería haber en el cajón.
 
-**Proyecto de portfolio full stack** desarrollado con React, FastAPI y PostgreSQL. Podés recorrer dos sucursales ficticias en tu propia máquina. La primera demo alojada será por invitación y todavía espera un host. [Versión vigente, verificaciones y acceso](docs/recovery/ESTADO_ACTUAL.md)
+**Proyecto de portfolio full stack** desarrollado con React, FastAPI y PostgreSQL. Podés recorrer dos sucursales ficticias en tu propia máquina. La variante para Render y Neon está preparada para una demo por invitación. La URL se incorporará cuando pase la prueba desde otra red. [Versión vigente, verificaciones y acceso](docs/recovery/ESTADO_ACTUAL.md)
 
 [Recorrido del producto](#del-ingreso-al-cierre-de-caja) · [Arquitectura](#cómo-está-construido) · [Pruebas](#qué-se-probó) · [Probar la demo](#demo-local-en-windows)
 
@@ -46,7 +46,7 @@ La API calcula los importes y verifica el usuario, sus permisos y su sucursal. C
 
 ## Qué se probó
 
-El candidato del 26/11 aprobó **161 pruebas de backend y 47 de frontend**, sin omisiones. Las pruebas nuevas cubren altas de usuarios y empresas, contraseñas inválidas y correos heredados. El acceso por invitación se ensayó con certificados reales. [Resultados del candidato](docs/recovery/ESTADO_ACTUAL.md)
+El candidato Render + Neon aprobó **174 pruebas de backend y 52 de frontend**, sin omisiones. Se probaron el límite de intentos, la reactivación del login y la reconexión a PostgreSQL. También pasó el ensayo con certificados reales de la alternativa Compose/mTLS. [Resultados del candidato](docs/recovery/ESTADO_ACTUAL.md)
 
 ### Checkpoint auditado en develop
 

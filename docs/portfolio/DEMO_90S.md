@@ -23,7 +23,7 @@ pendiente se consulta únicamente en ese registro.
 
 ## Preparar la sucursal de invitados
 
-Para la primera demo alojada, el responsable usa una instalación exclusiva con datos ficticios. El certificado de invitación permite llegar al login. La cuenta de Sinfreno define qué puede hacer la persona en la sucursal. [Configuración del acceso](../deployment.md)
+El responsable usa una instalación exclusiva con datos ficticios. En Render, el visitante abre el login público y usa su cuenta OPERADOR individual. En la alternativa Compose, Caddy también exige un certificado de cliente. Los permisos de Sinfreno definen qué puede hacer la persona en la sucursal. [Acceso en Render](../deployment-render-neon.md) · [Acceso con Compose](../deployment.md)
 
 1. En la instalación vacía, el responsable crea el SUPERADMIN privado según la guía. En **Nuevo Tenant**, da de alta la empresa ficticia y su administrador. El sistema crea la sede inicial y su primer sector.
 2. Con el ADMIN de esa sede, abre un turno y crea en **Equipo de la sucursal** una cuenta OPERADOR para el invitado con ingreso, salida y consulta de ocupación. Usa claves propias de esta instalación y entrega el acceso por canal privado.
