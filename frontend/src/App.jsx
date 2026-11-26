@@ -9,6 +9,7 @@ import SuperAdmin from "../pages/SuperAdmin";
 import { Toaster } from "sonner";
 import { AuthProvider } from "./context/AuthContext.jsx";
 import { useAuth } from "./context/useAuth";
+import { renderDemo } from "../config/connections.js";
 
 // Este componente decide qué ver según si el usuario está logueado
 const AccessGate = ({ allowed, children }) => {
@@ -45,7 +46,7 @@ const RootNavigation = () => {
   if (checkingSession)
     return (
       <p role="status" className="p-8 text-center">
-        Verificando sesión…
+        {renderDemo ? "Activando la demo y verificando tu sesión. El primer acceso después de una pausa puede demorar un minuto." : "Verificando sesión…"}
       </p>
     );
   if (sessionStatus === "unavailable")

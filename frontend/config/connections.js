@@ -34,6 +34,11 @@ function pathSegment(value) {
 }
 
 export function createConnectionConfig(env = {}, origin) {
+  const renderDemo = env.VITE_RENDER_DEMO === "true";
+  if (renderDemo && (!/^https:\/\/[a-z0-9-]+\.onrender\.com\/?$/i.test(env.VITE_BACKEND_URL || "") ||
+      env.VITE_API_BASE_URL || env.VITE_WS_BASE_URL)) {
+    throw new Error("Set VITE_BACKEND_URL to the public HTTPS origin of the Render API. Omit API and WS overrides.");
+  }
   const backend = parseBaseUrl(
     env.VITE_BACKEND_URL || "http://localhost:8000",
     "VITE_BACKEND_URL",
@@ -55,13 +60,15 @@ export function createConnectionConfig(env = {}, origin) {
   websocket.protocol = { "http:": "ws:", "https:": "wss:" }[websocket.protocol] || websocket.protocol;
 
   return {
+    renderDemo,
+    healthUrl: backend.href,
     apiBaseUrl: api.toString().replace(/\/$/, ""),
     getWebSocketUrl: (sucursalId) => appendPath(websocket, pathSegment(sucursalId)),
     getTicketUrl: (estadiaId) => appendPath(api, `parking/${pathSegment(estadiaId)}/pdf`),
   };
 }
 
-export const { apiBaseUrl, getWebSocketUrl, getTicketUrl } = createConnectionConfig(
+export const { renderDemo, healthUrl, apiBaseUrl, getWebSocketUrl, getTicketUrl } = createConnectionConfig(
   import.meta.env,
   globalThis.location?.origin,
 );

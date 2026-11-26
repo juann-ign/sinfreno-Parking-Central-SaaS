@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { AuthContext } from "./auth-context.js";
 import api from "../../api/axios.js";
+import { prepareDemoAccess } from "../../api/demo-access.js";
 import { clearSession, SESSION_ENDED_EVENT } from "../../api/session.js";
 import { createSessionController } from "../../api/session-controller.js";
 
@@ -8,10 +9,12 @@ export const AuthProvider = ({ children }) => {
   const [controller] = useState(() =>
     createSessionController({
       storage: localStorage,
-      requestProfile: (token, signal) =>
-        api
+      requestProfile: async (token, signal) => {
+        await prepareDemoAccess(signal);
+        return api
           .get("/auth/me", { signal, sessionToken: token, timeout: 12000 })
-          .then(({ data }) => data),
+          .then(({ data }) => data);
+      },
       onInvalid: clearSession,
     }),
   );

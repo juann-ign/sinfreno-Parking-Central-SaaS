@@ -50,3 +50,25 @@ test("invalid public configuration fails before making a request", () => {
   assert.throws(() => createConnectionConfig({ VITE_API_BASE_URL: "ws://example.com" }), /VITE_API_BASE_URL/);
   assert.throws(() => createConnectionConfig({ VITE_BACKEND_URL: "not a URL" }, "https://demo.example"), /VITE_BACKEND_URL/);
 });
+
+test("Render uses the same public API origin for health, login, tickets and WSS", () => {
+  const config = createConnectionConfig({
+    VITE_RENDER_DEMO: "true", VITE_BACKEND_URL: "https://sinfreno-test-api.onrender.com",
+  });
+  assert.equal(config.renderDemo, true);
+  assert.equal(config.healthUrl, "https://sinfreno-test-api.onrender.com/");
+  assert.equal(config.apiBaseUrl, "https://sinfreno-test-api.onrender.com/api/v1");
+  assert.equal(config.getTicketUrl(1), "https://sinfreno-test-api.onrender.com/api/v1/parking/1/pdf");
+  assert.equal(config.getWebSocketUrl(2), "wss://sinfreno-test-api.onrender.com/ws/2");
+});
+
+test("Render rejects relative, insecure, internal or conflicting API endpoints", () => {
+  for (const backend of [undefined, "/", "http://api.onrender.com", "https://srv-internal", "https://api.onrender.com/api/v1", "https://api.onrender.com?key=x"]) {
+    assert.throws(() => createConnectionConfig({ VITE_RENDER_DEMO: "true", VITE_BACKEND_URL: backend }), /VITE_BACKEND_URL/);
+  }
+  for (const key of ["VITE_API_BASE_URL", "VITE_WS_BASE_URL"]) {
+    assert.throws(() => createConnectionConfig({
+      VITE_RENDER_DEMO: "true", VITE_BACKEND_URL: "https://api.onrender.com", [key]: "/",
+    }), /overrides/);
+  }
+});
