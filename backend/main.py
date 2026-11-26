@@ -1,4 +1,5 @@
 import asyncio
+from contextlib import asynccontextmanager
 import json
 import time
 
@@ -9,13 +10,20 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from app.core.exceptions import SinfrenoException
 from app.core.account_credentials import PASSWORD_HINT
+from app.core.auth_limits import auth_windows
 from app.api.v1 import parking, auth, stats, cash, superadmin
 from app.core.config import settings
 from app.core.websocket_manager import manager
 from app.core.websocket_auth import authenticate_websocket, revalidate_websocket
 from starlette.concurrency import run_in_threadpool
 
-app = FastAPI(title=settings.PROJECT_NAME)
+@asynccontextmanager
+async def lifespan(application):
+    application.state.auth_windows = auth_windows(settings)
+    yield
+
+
+app = FastAPI(title=settings.PROJECT_NAME, lifespan=lifespan, redirect_slashes=not settings.RENDER)
 
 app.add_middleware(
     CORSMiddleware,
@@ -23,7 +31,7 @@ app.add_middleware(
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
-    expose_headers=["Idempotency-Resolved", "Idempotency-Replayed"],
+    expose_headers=["Idempotency-Resolved", "Idempotency-Replayed", "Retry-After"],
 )
 
 # --- RUTAS DE API ---

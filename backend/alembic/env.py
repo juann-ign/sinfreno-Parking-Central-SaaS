@@ -1,4 +1,3 @@
-import os
 from logging.config import fileConfig
 from sqlalchemy import engine_from_config
 from sqlalchemy import pool
@@ -6,6 +5,7 @@ from alembic import context
 
 # 1. Importamos la Base y los modelos para que Alembic los "vea"
 from app.models.db_models import Base
+from app.core.config import settings
 
 # Este es el objeto de configuración de Alembic
 config = context.config
@@ -19,9 +19,8 @@ target_metadata = Base.metadata
 
 def run_migrations_offline() -> None:
     """Ejecutar migraciones en modo 'offline'."""
-    url = os.getenv("DATABASE_URL")
     context.configure(
-        url=url,
+        url=settings.DATABASE_URL,
         target_metadata=target_metadata,
         literal_binds=True,
         dialect_opts={"paramstyle": "named"},
@@ -32,18 +31,8 @@ def run_migrations_offline() -> None:
 
 def run_migrations_online() -> None:
     """Ejecutar migraciones en modo 'online' (conectado a la DB)."""
-    
-    # 3. LEER LA URL DESDE EL ENTORNO (DOCKER)
-    # Esto pisa cualquier cosa que diga el archivo alembic.ini
-    db_url = os.getenv("DATABASE_URL")
-    
-    # Si por alguna razón no está la variable, lanzamos error claro
-    if not db_url:
-        raise Exception("DATABASE_URL no encontrada en el entorno.")
-
-    # Seteamos la URL en la configuración de SQLAlchemy
     configuration = config.get_section(config.config_ini_section, {})
-    configuration["sqlalchemy.url"] = db_url
+    configuration["sqlalchemy.url"] = settings.DATABASE_URL
 
     connectable = engine_from_config(
         configuration,

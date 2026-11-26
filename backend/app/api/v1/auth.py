@@ -1,4 +1,6 @@
-from fastapi import APIRouter, Depends, HTTPException, status
+from contextlib import nullcontext
+
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -39,18 +41,24 @@ def read_current_user(current_user: db_models.Usuario = Depends(dependencies.get
     return user_info(current_user)
 
 
+def auth_attempt(request, endpoint, email):
+    window = request.app.state.auth_windows.get(endpoint)
+    return window.attempt(email) if window is not None else nullcontext()
+
+
 @router.post("/login")
 def login(
+    request: Request,
     db: Session = Depends(dependencies.get_db),
     form_data: OAuth2PasswordRequestForm = Depends()
 ):
-    user = find_login_user(db, form_data.username)
-
-    if not user or not user.activo or not security.verify_password(form_data.password, user.password_hash):
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Email o contraseña incorrectos",
-        )
+    with auth_attempt(request, "login", form_data.username):
+        user = find_login_user(db, form_data.username)
+        if not user or not user.activo or not security.verify_password(form_data.password, user.password_hash):
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Email o contraseña incorrectos",
+            )
 
     access_token = security.create_access_token(subject=user.id)
     
@@ -60,8 +68,9 @@ def login(
         "user_info": user_info(user),
     }
 @router.post("/discovery")
-def discover_tenant(email: str, db: Session = Depends(dependencies.get_db)):
-    user = find_login_user(db, email)
+def discover_tenant(request: Request, email: str, db: Session = Depends(dependencies.get_db)):
+    with auth_attempt(request, "discovery", email):
+        user = find_login_user(db, email)
     
     # Si el usuario no existe O no tiene sucursal (es SuperAdmin)
     if not user or not user.activo or not user.sucursal:

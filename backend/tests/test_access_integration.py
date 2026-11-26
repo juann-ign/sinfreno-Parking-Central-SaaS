@@ -11,6 +11,7 @@ from uuid import uuid4
 import pytest
 from fastapi.testclient import TestClient
 import jwt
+from sqlalchemy import event
 from starlette.websockets import WebSocketDisconnect
 
 from app.core.config import settings
@@ -94,6 +95,55 @@ def test_invalid_password_and_persisted_hash(client, data):
         db.get(m.Usuario, data["users"]["admin_a1"]).password_hash = "broken-hash"
         db.commit()
     assert client.post(API + "/auth/login", data={"username": "admin_a1@sf02a.example.com", "password": PASSWORD}).status_code == 401
+
+
+@pytest.mark.parametrize("route", ["login", "discovery"])
+def test_public_auth_budgets_precede_db_and_work_across_clients(data, monkeypatch, route):
+    from app.core.database import engine
+
+    monkeypatch.setattr(settings, "AUTH_RATE_LIMIT_ENABLED", True)
+    monkeypatch.setattr(settings, "AUTH_LOGIN_PER_ACCOUNT", 1)
+    monkeypatch.setattr(settings, "AUTH_DISCOVERY_PER_ACCOUNT", 1)
+    monkeypatch.setattr(settings, "AUTH_LOGIN_TOTAL", 3)
+    monkeypatch.setattr(settings, "AUTH_DISCOVERY_TOTAL", 3)
+    monkeypatch.setattr(settings, "AUTH_RATE_WINDOW_SECONDS", 60)
+
+    def submit(client, action, email, headers=None):
+        if action == "login":
+            return client.post(API + "/auth/login", data={"username": email, "password": PASSWORD}, headers=headers)
+        return client.post(API + "/auth/discovery", params={"email": email}, headers=headers)
+
+    # Two independent HTTP clients use the same application lifespan/worker.
+    with TestClient(app, client=("192.0.2.1", 1234)) as first:
+        second = TestClient(app, client=("192.0.2.2", 4567))
+        try:
+            assert submit(first, route, "op_a1@sf02a.example.com").status_code == 200
+            checkouts = []
+            def record_checkout(*_):
+                checkouts.append(1)
+            event.listen(engine, "checkout", record_checkout)
+            try:
+                limited = submit(second, route, "op_a1@SF02A.EXAMPLE.COM", headers={
+                    "X-Forwarded-For": "192.0.2.77", "X-Real-IP": "192.0.2.78", "Origin": ORIGIN,
+                })
+            finally:
+                event.remove(engine, "checkout", record_checkout)
+            assert not checkouts
+            assert limited.status_code == 429
+            wait = int(limited.headers["Retry-After"])
+            assert 1 <= wait <= 60 and str(wait) in limited.json()["detail"]
+            assert "Retry-After" in limited.headers["Access-Control-Expose-Headers"]
+            assert submit(second, route, "op_b1@sf02a.example.com").status_code == 200
+            unknown = submit(first, route, "absent@sf02a.example.com")
+            if route == "login":
+                assert unknown.status_code == 401 and unknown.json()["detail"] == "Email o contraseña incorrectos"
+            else:
+                assert unknown.status_code == 200 and unknown.json() == {"empresa": "Sinfreno", "color": "#4f46e5", "logo": None}
+            assert submit(second, route, "new@sf02a.example.com").status_code == 429
+            other = "discovery" if route == "login" else "login"
+            assert submit(second, other, "op_a1@sf02a.example.com").status_code == 200
+        finally:
+            second.close()
 
 
 @pytest.mark.parametrize("role", ["SUPERADMIN", "superAdmin", " SuperAdmin ", "ROOT", "ADMINISTRADOR"])

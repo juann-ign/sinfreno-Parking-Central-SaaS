@@ -10,7 +10,7 @@ ENV PYTHONUNBUFFERED=1
 ENV PYTHONPATH=/app
 
 # Instalar dependencias del sistema para PostgreSQL
-RUN apt-get update && apt-get install -y libpq-dev gcc && rm -rf /var/lib/apt/lists/*
+RUN apt-get update && apt-get install -y ca-certificates libpq-dev gcc && rm -rf /var/lib/apt/lists/*
 
 ARG INSTALL_DEV=false
 COPY requirements.txt requirements-dev.txt ./
