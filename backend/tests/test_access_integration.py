@@ -144,10 +144,37 @@ def test_existing_account_keeps_original_email_and_password(client, data):
     assert response.json()["user_info"]["email"] == "legado@SF02A.EXAMPLE.COM"
 
 
-@pytest.mark.parametrize(("path", "creator", "email_field", "password_field"), [
+ACCOUNT_CREATION_ROUTES = [
     ("/auth/users", "admin_a1", "email", "password"),
     ("/superadmin/provision", "root", "email_admin", "password_admin"),
-])
+]
+
+
+@pytest.mark.parametrize(("path", "creator", "email_field", "password_field"), ACCOUNT_CREATION_ROUTES)
+def test_creation_preserves_historical_domain_and_mailbox_case(client, data, path, creator, email_field, password_field):
+    historical = "ana@SF02A.EXAMPLE.COM"
+    user_id = data["users"]["op_a1"]
+    with SessionLocal.begin() as db:
+        user = db.get(m.Usuario, user_id)
+        user.email = historical
+        original_hash = user.password_hash
+
+    auth = headers(client, creator)
+    body = {password_field: PASSWORD}
+    if creator == "root":
+        body.update(nombre_empresa="Sucursal Ana", cuit="TEST-ANA")
+    duplicate = client.post(API + path, headers=auth, json={**body, email_field: "ana@sf02a.example.com"})
+    assert duplicate.status_code == 400
+    distinct = client.post(API + path, headers=auth, json={**body, email_field: "Ana@sf02a.example.com"})
+    assert distinct.status_code == 200
+    with SessionLocal() as db:
+        user = db.get(m.Usuario, user_id)
+        assert (user.email, user.password_hash) == (historical, original_hash)
+        assert db.query(m.Usuario).filter_by(email="ana@sf02a.example.com").first() is None
+    assert client.post(API + "/auth/login", data={"username": historical, "password": PASSWORD}).status_code == 200
+
+
+@pytest.mark.parametrize(("path", "creator", "email_field", "password_field"), ACCOUNT_CREATION_ROUTES)
 def test_invalid_new_credentials_leave_no_records(client, path, creator, email_field, password_field):
     def counts(db):
         return [db.query(model).count() for model in (m.Empresa, m.Sucursal, m.Torre, m.Usuario)]

@@ -1,11 +1,11 @@
 from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordRequestForm
-from pydantic import ValidationError
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from app.api import dependencies
 from app.core import security
-from app.core.account_credentials import account_email
 from app.models import db_models, schemas
+from app.services.account_lookup import account_email_in_use, find_login_user
 from app.services.audit_service import registrar_evento
 
 router = APIRouter(prefix="/auth", tags=["Security"])
@@ -37,20 +37,6 @@ def user_info(user):
 @router.get("/me")
 def read_current_user(current_user: db_models.Usuario = Depends(dependencies.get_current_user)):
     return user_info(current_user)
-
-
-def find_login_user(db: Session, email: str):
-    users = db.query(db_models.Usuario)
-    exact = users.filter_by(email=email).first()
-    if exact is not None:
-        return exact  # Historical addresses may retain their original domain spelling.
-    try:
-        normalized = account_email.validate_python(email)
-    except ValidationError:
-        return None
-    if normalized != email:
-        return users.filter_by(email=normalized).first()
-    return None
 
 
 @router.post("/login")
@@ -108,8 +94,7 @@ def create_staff_user(
     current_user: db_models.Usuario = Depends(dependencies.require_local_admin)
 ):
     # Verificar si el email ya existe
-    existing_user = db.query(db_models.Usuario).filter(db_models.Usuario.email == user_in.email).first()
-    if existing_user:
+    if account_email_in_use(db, user_in.email):
         raise HTTPException(status_code=400, detail="El email ya está registrado")
     
     # Crear nuevo usuario heredando la sucursal del Admin que lo crea
@@ -123,7 +108,13 @@ def create_staff_user(
         sucursal_id=current_user.sucursal_id
     )
     db.add(new_user)
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        if account_email_in_use(db, user_in.email):
+            raise HTTPException(status_code=400, detail="El email ya está registrado") from None
+        raise
     db.refresh(new_user)
     return new_user
 

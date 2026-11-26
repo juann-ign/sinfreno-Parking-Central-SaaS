@@ -5,6 +5,7 @@ from sqlalchemy.exc import IntegrityError
 from app.api import dependencies
 from app.models import schemas, db_models
 from app.core import security
+from app.services.account_lookup import account_email_in_use
 
 router = APIRouter(prefix="/superadmin", tags=["Torre de Control"])
 
@@ -16,7 +17,7 @@ def provision_tenant(
 ):
     try:
         # 1. Verificar si el email o CUIT ya existen
-        if db.query(db_models.Usuario).filter_by(email=data.email_admin).first():
+        if account_email_in_use(db, data.email_admin):
             raise HTTPException(status_code=400, detail="El email ya está en uso")
         
         # 2. Crear Empresa (Tenant)
