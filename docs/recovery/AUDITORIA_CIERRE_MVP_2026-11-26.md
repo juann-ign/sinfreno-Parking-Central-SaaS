@@ -962,3 +962,9 @@ El titular observó el Static Site y el Web Service Docker en estado Live con el
 **Puerta de release.** Faltan sesión/F5 y salida autenticadas, permisos por rol, ingreso y búsqueda, cotización y cobro, recuperación de comprobante/PDF y vista térmica, WSS entre dos puestos, apertura/cierre de caja y persistencia tras reiniciar el servicio. Conservar el historial de operaciones ficticias. Registrar los resultados antes de integrar y etiquetar.
 
 **Piloto comercial.** Acordar con una cochera las tarifas reales, el arqueo y la responsabilidad de cada rol. Medir atención y capacitación en el mostrador, ensayar papel de 58/80 mm en el equipo del cliente y acordar contingencia y restauración con responsable y plazo. Reservas, abonos, cobro bancario y facturación fiscal quedan en el backlog comercial.
+
+### Comprobación independiente del 28/11/2026
+
+La aplicación de Render registró en GitHub el primer despliegue fallido de la API, el despliegue posterior exitoso y el despliegue exitoso del sitio. Los tres registros identifican el SHA completo `663c3f4b5321a4c848586b1a38f2850b4fa5822d`. Volvimos a abrir ambos servicios por HTTPS y comprobamos el bundle y el estado de salud. [Primer intento de API](https://api.github.com/repos/juann-ign/sinfreno-Parking-Central-SaaS/deployments/8093209929/statuses) · [API disponible](https://api.github.com/repos/juann-ign/sinfreno-Parking-Central-SaaS/deployments/8093445679/statuses) · [Sitio disponible](https://api.github.com/repos/juann-ign/sinfreno-Parking-Central-SaaS/deployments/8093556627/statuses)
+
+El control previo al alta volvió a encontrar cero usuarios y la migración esperada mediante TLS 1.3. Tras el intento interactivo fallido, una consulta de sólo lectura confirmó que la base seguía vacía. La CI del avance documental `d048b48` pasó en la rama de release. [CI de documentación](https://github.com/juann-ign/sinfreno-Parking-Central-SaaS/actions/runs/46198511141)
