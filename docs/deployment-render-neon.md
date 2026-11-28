@@ -1,31 +1,37 @@
 # Demo por invitación en Render y Neon
 
-El visitante abre el sitio público e ingresa con su propia cuenta **OPERADOR**. El responsable conserva el SUPERADMIN y el ADMIN, prepara la sucursal ficticia y desactiva el operador al terminar la visita. La versión alojada queda pendiente del bloque B2. [Estado y resultados](recovery/ESTADO_ACTUAL.md) · [Cómo preparar la sucursal](portfolio/DEMO_90S.md#preparar-la-sucursal-de-invitados)
+El sitio público muestra el login. Para operar, cada visitante necesita su propia cuenta **OPERADOR**. El responsable conserva el SUPERADMIN y el ADMIN y desactiva la cuenta del invitado al terminar la visita. La ficha de estado indica qué operaciones se comprobaron en la instalación pública. [Abrir Sinfreno](https://sinfreno-demo-web.onrender.com) · [Salud de la API](https://sinfreno-demo-api.onrender.com/) · [Estado y resultados](recovery/ESTADO_ACTUAL.md)
 
 | Componente | Configuración versionada |
 | --- | --- |
 | Sitio | Render Static Site, raíz `frontend`, Node 22.23.3, `npm ci && npm run build`, salida `dist`. El rewrite de `/*` a `/index.html` permite abrir o recargar una ruta de React. |
 | API | Render Web Service Docker **Free** en Virginia, un worker y una instancia. Construye desde `backend/Dockerfile` con las dependencias de producción. Al iniciar ejecuta Alembic y luego escucha en `0.0.0.0:$PORT` (8000 local). El health check es `GET /`. |
-| Datos | PostgreSQL en un proyecto **Neon Free exclusivo de la demo**. API, Alembic, bootstrap y respaldo usan conexión directa con TLS. Las operaciones y la auditoría persistente quedan en PostgreSQL. El archivo de log del contenedor es efímero. |
+| Datos | Neon Free, proyecto `sinfreno-demo`, rama `production`, base `sinfreno`, PostgreSQL 15 en Virginia. API, Alembic, bootstrap y respaldo usan conexión directa con TLS. Las operaciones y la auditoría persistente quedan en PostgreSQL. El archivo de log del contenedor es efímero. |
 
-El Blueprint contiene únicamente los dos servicios Render. Sus nombres identifican recursos en el workspace. Los enlaces para los visitantes se obtienen del Dashboard una vez asignados. [Blueprint del repo](../render.yaml) · [Referencia de Render](https://render.com/docs/blueprint-spec) · [Límites de Free](https://render.com/docs/free)
+El Blueprint contiene los servicios existentes `sinfreno-demo-web` y `sinfreno-demo-api`. El titular observó ambos **Live** en Render sobre `663c3f4b5321a4c848586b1a38f2850b4fa5822d`. Los cambios posteriores de documentación se identifican por separado en la ficha de estado. [Código desplegado](https://github.com/juann-ign/sinfreno-Parking-Central-SaaS/commit/663c3f4b5321a4c848586b1a38f2850b4fa5822d) · [CI del candidato](https://github.com/juann-ign/sinfreno-Parking-Central-SaaS/actions/runs/45869435818) · [Blueprint](../render.yaml)
 
 Para repetir la validación de estructura, usar `render blueprints validate render.yaml` (CLI 2.7 o posterior) o el esquema JSON oficial. En Quality, el job de frontend compila tanto la versión habitual como el Static Site con un origen sintético. El job de imágenes conserva el ensayo de Compose/mTLS y también arranca la API en el perfil Render contra PostgreSQL 15 con TLS, en una red privada del runner. [Esquema del proveedor](https://render.com/schema/render.yaml.json) · [Workflow reproducible](../.github/workflows/quality.yml) · [Ensayo de la imagen](../scripts/test-render-runtime.sh)
 
-## Autorizar el primer despliegue en B2
+<a id="autorizar-el-primer-despliegue-en-b2"></a>
 
-1. **Responsable de la demo.** Confirmar el workspace y los nombres libres o inequívocamente asignados a Sinfreno. En **Billing / Usage**, revisar horas Free compartidas, transferencia y minutos de build disponibles para ambos proyectos. En Neon, confirmar plan Free, proyecto, rama, rol, región y cuota disponible. Conservar los recursos del TP. [Consumo en Render](https://render.com/docs/free) · [Planes de Neon](https://neon.com/docs/introduction/plans)
-2. **Responsable del release.** Obtener el SHA completo de `release/mvp-publico-2026-11-26` y verificarlo antes de crear el Blueprint o desplegar. Desde el checkout, ejecutar `node scripts/verify-render-candidate.mjs SHA_COMPLETO`. Consulta el workflow Quality de push de ese SHA y exige `success` para todos sus jobs, incluidos frontend, backend e imágenes. Usar ese mismo SHA en ambos servicios. [Verificador](../scripts/verify-render-candidate.mjs)
-3. **Responsable de Neon.** En **Connect**, elegir conexión directa del proyecto de la demo (pooling apagado). En la URL de PostgreSQL usar `sslmode=verify-full` y conservar `channel_binding=require` cuando Neon lo incluya. Introducir `DATABASE_URL` en el formulario privado del Blueprint. El cliente verifica el nombre y la cadena del servidor con la CA del sistema. El pool por worker tiene tres conexiones y una adicional de margen. `pool_pre_ping` reemplaza conexiones caídas al retirarlas del pool. Si se interrumpe una operación ya iniciada, sigue vigente la recuperación de operaciones de Sinfreno. [Conexión segura de Neon](https://neon.com/docs/connect/connect-securely)
-4. **Responsable de Render.** En **New → Blueprint**, seleccionar el repo, la rama del candidato y `render.yaml`. Revisar que el plan sólo afecte los dos servicios de la demo y que la API diga **Free**. La creación puede lanzar un primer deploy aunque las actualizaciones automáticas estén desactivadas. Si el SHA de la rama cambió desde el paso 2, verificar el nuevo SHA antes de aplicar. [Blueprints](https://render.com/docs/infrastructure-as-code) · [Despliegues](https://render.com/docs/deploys)
-5. **Enlazar los orígenes reales.** `VITE_BACKEND_URL` se obtiene de la variable pública `RENDER_EXTERNAL_URL` de la API al sincronizar el Blueprint. Compararla con la URL HTTPS asignada en el Dashboard. Para `CORS_ORIGINS` ingresar un array JSON con el origen HTTPS real del **Static Site**, sin barra final. Si la primera creación pide ese dato antes de asignar la URL, ingresar temporalmente `[]`: la validación detiene el arranque de la API. En cuanto Render asigne el nombre del sitio, completar el valor en **API → Environment**, guardar y desplegar el SHA aprobado. Verificar o reconstruir el sitio con la URL definitiva de la API. [Variables de Render](https://render.com/docs/environment-variables)
+## Operar el despliegue existente
+
+1. Abrir los dos servicios del Blueprint de Sinfreno. Antes de cambiar un despliegue, comprobar el SHA de la rama de release con `node scripts/verify-render-candidate.mjs SHA_COMPLETO` y revisar el saldo Free del workspace en **Billing / Usage**. [Verificador](../scripts/verify-render-candidate.mjs) · [Consumo en Render](https://render.com/docs/free)
+2. En **sinfreno-demo-api → Environment**, definir `CORS_ORIGINS` con el valor JSON exacto `["https://sinfreno-demo-web.onrender.com"]`. Si cambia el dominio en el futuro, copiar el nuevo origen HTTPS del Static Site desde el Dashboard. La lista debe contener el origen completo, sin barra final, antes de iniciar la API.
+3. Verificar en privado que `DATABASE_URL` corresponda a **Neon → sinfreno-demo → production → sinfreno → Connect**, con pooling apagado, `sslmode=verify-full` y `channel_binding=require` cuando Neon lo incluya. El cliente verifica nombre y cadena del servidor. El pool por worker tiene tres conexiones y una adicional de margen. `pool_pre_ping` comprueba la conexión al retirarla del pool. [Conexión segura de Neon](https://neon.com/docs/connect/connect-securely)
+4. Después de una corrección de configuración, desplegar el SHA aprobado en la API existente y comprobar el JSON de salud. Si el despliegue del sitio quedó cancelado, usar **Manual sync** en el Blueprint existente. Revisar su plan y los eventos de ambos servicios. El sitio compila `VITE_BACKEND_URL` con la `RENDER_EXTERNAL_URL` pública de la API; comprobar el valor `https://sinfreno-demo-api.onrender.com` y el SHA servido antes de comunicar el resultado. [Variables de Render](https://render.com/docs/environment-variables) · [Despliegues](https://render.com/docs/deploys)
+
+### Incidencia de CORS del primer despliegue
+
+En el primer intento, `CORS_ORIGINS=[]` detuvo la validación de producción antes de que Alembic pudiera aplicar migraciones. Render canceló la creación del Static Site. El titular corrigió el valor en **Environment** de la API a `["https://sinfreno-demo-web.onrender.com"]`, desplegó nuevamente el backend y ejecutó **Manual sync** en el mismo Blueprint. Así se completó el frontend. La receta anterior incorpora el orden que resolvió la incidencia.
 
 ### Variables por servicio
 
 | Servicio | Variable | Origen |
 | --- | --- | --- |
 | API | `APP_ENV=production`, `INSTALL_DEV=false`, `AUTH_RATE_LIMIT_ENABLED=true` | Blueprint. Render aporta `RENDER=true` y `PORT`. |
-| API | `DATABASE_URL`, `CORS_ORIGINS` | Valores privados de configuración del paso anterior. |
+| API | `DATABASE_URL` | DSN directa de Neon, introducida por canal privado en el entorno de la API. |
+| API | `CORS_ORIGINS` | Array JSON con el origen público del sitio mostrado arriba. |
 | API | `SECRET_KEY` | Render genera la clave al crear el servicio. El responsable la conserva en su gestor privado mientras dure la instalación. |
 | Sitio | `VITE_RENDER_DEMO=true`, `VITE_BACKEND_URL` | El bundle contiene sólo configuración pública. API, PDF y WSS derivan del origen HTTPS externo de la API. |
 | Sitio | `NODE_VERSION`, `SKIP_INSTALL_DEPS=true` | El Blueprint fija la versión de CI y delega la instalación a `npm ci`. |
@@ -40,7 +46,7 @@ Desde la raíz, en PowerShell (sustituir las dos variables de ejemplo):
 $correoPropietario = '<CORREO_PRIVADO>'
 $nombreBaseDemo = '<BASE_CONFIRMADA_EN_NEON>'
 docker build --build-arg INSTALL_DEV=false -t sinfreno-bootstrap:local ./backend
-docker run --rm -it --env-file .recovery/render-neon.private.env sinfreno-bootstrap:local python -m scripts.bootstrap_owner --email $correoPropietario --confirm-database $nombreBaseDemo --confirm-new-install
+docker run --rm -it --env PGSSLROOTCERT=/etc/ssl/certs/ca-certificates.crt --env-file .recovery/render-neon.private.env sinfreno-bootstrap:local python -m scripts.bootstrap_owner --email $correoPropietario --confirm-database $nombreBaseDemo --confirm-new-install
 ```
 
 El comando muestra dos prompts privados de contraseña y sólo permite el alta inicial sobre una base sin usuarios. Entrar al sitio como SUPERADMIN, aprovisionar empresa/sede/ADMIN y salir. Desde el ADMIN, crear un OPERADOR por invitación con ingreso, salida y ocupación. Abrir un turno y preparar dos estadías ficticias. El alta de cuentas se realiza dentro de esos paneles autenticados. El seed productivo permanece bloqueado.
@@ -54,7 +60,7 @@ El comando muestra dos prompts privados de contraseña y sólo permite el alta i
 
 ## Aceptación desde otra red
 
-Registrar en la ficha de estado el SHA, las dos URLs públicas comprobadas y la fecha **después** de completar estos pasos en B2.
+Registrar junto al SHA, las dos URLs y la fecha el resultado observado de cada paso. El login público se puede verificar antes del alta del primer propietario. La aceptación operativa requiere las dos sesiones con permisos distintos.
 
 1. Abrir el Static Site tras reposo. Con teclado, ingresar, recargar una ruta de React, recuperar la sesión y salir. Revisar los estados de activación y espera.
 2. Comprobar el origen exacto de las solicitudes y el WSS autenticado entre dos sesiones. Un origen ajeno debe quedar fuera de CORS y WSS. Verificar el 429 y `Retry-After` en ambas rutas con cuentas ficticias y pocos intentos, respetar la espera y confirmar recuperación. Los clientes independientes cuentan por identidad.

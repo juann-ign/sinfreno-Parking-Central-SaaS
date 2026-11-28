@@ -1,5 +1,7 @@
 # Sinfreno: guion de 90 segundos
 
+El visitante usa una invitación individual de OPERADOR. El responsable muestra el tramo de caja desde su propia sesión de ADMIN. Para ensayar el guion completo hoy también se puede levantar la instalación local con datos ficticios. [Abrir la demo](https://sinfreno-demo-web.onrender.com) · [Ver qué se probó en el sitio público](../recovery/ESTADO_ACTUAL.md) · [Demo local](../../README.md#demo-local-en-windows)
+
 Preparar dos sesiones con las cuentas ficticias de operador y administrador.
 Usar una caja abierta y una patente nueva; elegir además una estadía con importe
 positivo si se quiere mostrar un cobro. Un ingreso recién creado puede costar
@@ -47,5 +49,4 @@ La demo usa datos ficticios. Los comprobantes son internos y registrar un medio
 de pago no confirma una transacción bancaria. Todavía no hay un piloto en uso;
 la próxima etapa es acordar y validar el circuito con una cochera real.
 
-Antes de publicar, agregar el enlace definitivo del repositorio y seleccionar
-las capturas verificadas. Este texto no se envió a LinkedIn.
+Material para acompañar el borrador. [Repositorio](https://github.com/juann-ign/sinfreno-Parking-Central-SaaS) · [Mostrador local](screenshots/mostrador-operador.png) · [Acceso público](screenshots/acceso-publico-render.png)

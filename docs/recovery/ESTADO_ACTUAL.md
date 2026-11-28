@@ -1,15 +1,13 @@
-# Sinfreno · Estado del candidato
+# Sinfreno · Estado de la demo pública
 
-**26/11/2026 · B1, candidato Render + Neon.** La primera demo alojada tendrá login público y cuentas OPERADOR individuales por invitación. Hasta la aceptación en B2 se puede probar localmente con datos ficticios. [Demo local](../../README.md#demo-local-en-windows) · [Receta Render + Neon](../deployment-render-neon.md)
+**26 de noviembre de 2026 · Login público disponible. Aceptación operativa en curso.** El sitio y la API están en Render Free. La base de la demo es PostgreSQL 15 en Neon Free, proyecto `sinfreno-demo`, rama `production`, base `sinfreno`, en Virginia. [Abrir la demo](https://sinfreno-demo-web.onrender.com) · [Salud de la API](https://sinfreno-demo-api.onrender.com/) · [Pedir una invitación individual](../../README.md)
 
-| Evidencia | Qué se comprobó |
+| Evidencia | Resultado |
 | --- | --- |
-| B1 · código y Blueprint `30c37d1` | **174 pruebas backend y 52 frontend, cero omitidas.** Builds de ambos perfiles, PostgreSQL con TLS, reconexión, 429 y arranque por `PORT`. Compose/mTLS y restauración también pasaron. [CI del código](https://github.com/juann-ign/sinfreno-Parking-Central-SaaS/actions/runs/45868862158) · [Rama](https://github.com/juann-ign/sinfreno-Parking-Central-SaaS/tree/release/mvp-publico-2026-11-26) |
-| B1 · QA local | En Edge, teclado y doble Enter enviaron un único login. Un 503 de salud controlado reprodujo la espera. FastAPI real devolvió 401 y 429. El login posterior y F5 recuperaron la sesión. |
-| A · VPS/Compose `95ea5aa` | **161/47, cero omitidas.** Caddy exige certificado antes de web/login/WSS. QA local de ambas altas y salida de SUPERADMIN en dos pestañas. [CI de A](https://github.com/juann-ign/sinfreno-Parking-Central-SaaS/actions/runs/45850986422) · [Receta mTLS](../deployment.md#primer-acceso-por-invitación) |
-| Base integrada · `develop` en `4186728` | 150 pruebas backend con PostgreSQL, 45 de frontend y ensayo de producción y restauración. [CI auditada](https://github.com/juann-ign/sinfreno-Parking-Central-SaaS/actions/runs/45766285668) |
-| QA de navegador · 18/11 | Seis E2E en Edge con API local y tickets térmicos digitales de 58 y 80 mm. [Registro de QA](RELEASE_2026-11-15.md) |
+| Versión en Render | El titular observó ambos servicios Live en `663c3f4b5321a4c848586b1a38f2850b4fa5822d`. El bundle servido apunta a la API de la demo. [Commit](https://github.com/juann-ign/sinfreno-Parking-Central-SaaS/commit/663c3f4b5321a4c848586b1a38f2850b4fa5822d) |
+| CI de ese commit | Tres jobs aprobados. 174 pruebas backend y 52 frontend, cero omitidas. [GitHub Actions](https://github.com/juann-ign/sinfreno-Parking-Central-SaaS/actions/runs/45869435818) |
+| QA pública en Edge | Login por HTTPS, foco en correo y navegación con Tab, ruta directa `/dashboard` y F5 con sesión cerrada, salud 200, CORS del sitio y rechazo de origen ajeno. Dos rutas privadas devolvieron 401. Login y discovery devolvieron 429 al superar sus cupos y se recuperaron después de la espera. [Detalle del recorrido](AUDITORIA_CIERRE_MVP_2026-11-26.md#b2-publico) |
+| Instalación de datos | Cliente Docker conectado por TLS 1.3 con `verify-full` al endpoint directo. Migración `bc42ad61837e`. Cero usuarios en el control previo al bootstrap. |
+| Evidencia histórica | `develop` en `4186728` aprobó 150 pruebas backend y 45 frontend. Los seis E2E de tickets se ejecutaron en Edge local. [CI de la base](https://github.com/juann-ign/sinfreno-Parking-Central-SaaS/actions/runs/45766285668) · [QA local](RELEASE_2026-11-15.md) |
 
-**URL pública pendiente de verificación.** El candidato usa subdominios asignados por Render. El Static Site y la API tienen orígenes distintos. El limitador de FastAPI protege el login y discovery en esta variante.
-
-**B2 comienza cuando el titular confirme el workspace, sus cuotas Free y el proyecto Neon exclusivo.** Con esos datos, verificar el SHA, introducir la conexión en Render por canal privado, copiar el origen real del sitio en CORS y aprovisionar el propietario y la sucursal ficticia. Registrar SHA y URLs después del recorrido externo de acceso, cobro, comprobante, WSS y reinicio. [Pasos de B2](../deployment-render-neon.md#autorizar-el-primer-despliegue-en-b2) · [Auditoría](AUDITORIA_CIERRE_MVP_2026-11-26.md)
+**Próximo paso.** Completar el alta privada, cargar la sucursal ficticia y comprobar como ADMIN y OPERADOR el recorrido de caja, cobro, comprobante y actualización entre puestos. Verificar la persistencia tras el reinicio y registrar el resultado antes de integrar a `develop` y emitir `v1.0.0-mvp`. [Operar o recuperar la instalación](../deployment-render-neon.md) · [Caso de estudio](../portfolio.md)

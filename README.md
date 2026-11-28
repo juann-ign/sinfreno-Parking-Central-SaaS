@@ -2,18 +2,20 @@
 
 Sinfreno es una aplicación web para cocheras que cobran por tiempo de estadía. El operador registra la patente al entrar y usa el ticket para encontrar el vehículo al salir. Al terminar el turno, el administrador puede ver qué vehículos siguen adentro, cuánto se cobró y cuánto efectivo debería haber en el cajón.
 
-**Proyecto de portfolio full stack** desarrollado con React, FastAPI y PostgreSQL. Podés recorrer dos sucursales ficticias en tu propia máquina. La variante para Render y Neon está preparada para una demo por invitación. La URL se incorporará cuando pase la prueba desde otra red. [Versión vigente, verificaciones y acceso](docs/recovery/ESTADO_ACTUAL.md)
+**Demo pública por invitación.** Abrí el sitio de Render para ver el acceso. Para recorrer el mostrador, pedí una cuenta **OPERADOR** al responsable del proyecto. En la solicitud pública de GitHub alcanza con el texto precargado. La entrega se coordina por privado. [Abrir Sinfreno](https://sinfreno-demo-web.onrender.com) · [Solicitar invitación](https://github.com/juann-ign/sinfreno-Parking-Central-SaaS/issues/new?title=Solicitud%20de%20invitaci%C3%B3n%20a%20la%20demo&body=Me%20gustar%C3%ADa%20recorrer%20el%20mostrador%20como%20operador.)
 
-[Recorrido del producto](#del-ingreso-al-cierre-de-caja) · [Arquitectura](#cómo-está-construido) · [Pruebas](#qué-se-probó) · [Probar la demo](#demo-local-en-windows)
+[Recorrido](#del-ingreso-al-cierre-de-caja) · [Caso de estudio](docs/portfolio.md) · [Arquitectura](#cómo-está-construido) · [Pruebas](#qué-se-probó) · [Instalación local](#demo-local-en-windows)
 
 ![Mostrador de Demo Centro con una patente lista para registrar, selección de vehículo, sector y opción de impresión](docs/portfolio/screenshots/mostrador-operador.png)
+
+*Mostrador de Demo Centro en la instalación local. Los vehículos, los turnos y los importes de las capturas son ficticios.*
 
 ## Del ingreso al cierre de caja
 
 1. **Ingresar.** El operador escribe la patente, elige auto, moto o camioneta y confirma el sector. El formulario valida el formato argentino mientras escribe. Con una caja abierta, presionar Enter registra el ingreso. Si activó *Imprimir al registrar en este puesto*, se abre la impresión del ticket.
-2. **Cotizar.** Cuando vuelve el cliente, el operador busca por patente, escribe el número de ticket o lee su código de barras. La pantalla muestra el tiempo estacionado, la tarifa aplicada y el importe. En la demo, los primeros 10 minutos son de cortesía. Pasado ese límite se cobra la primera hora completa y luego fracciones de 15 minutos. La cotización tiene dos minutos de vigencia.
+2. **Cotizar.** Cuando vuelve el cliente, el operador busca por patente, escribe el número de ticket o lee su código de barras. La pantalla muestra el tiempo estacionado, la tarifa aplicada y el importe. En el ejemplo local, los primeros 10 minutos son de cortesía. Pasado ese límite se cobra la primera hora completa y luego fracciones de 15 minutos. La cotización tiene dos minutos de vigencia.
 3. **Cobrar.** El operador verifica el pago, selecciona el medio y confirma el importe. El cobro queda asociado a la estadía y al turno. Si falta papel, puede reimprimir el comprobante. También puede recuperar sus comprobantes después de recargar la página.
-4. **Cerrar el turno.** El administrador cuenta el efectivo y lo compara con el esperado. Por ejemplo, en un turno de la demo se registraron **ARS 500 en efectivo y ARS 1.500 por QR**. La recaudación fue de **ARS 2.000** y el arqueo cerró con **ARS 500 en el cajón**. [Ver el detalle de ese turno](docs/portfolio/screenshots/04-caja.png)
+4. **Cerrar el turno.** El administrador cuenta el efectivo y lo compara con el esperado. En un turno del QA local se registraron **ARS 500 en efectivo y ARS 1.500 por QR**. La recaudación fue de **ARS 2.000** y el arqueo cerró con **ARS 500 en el cajón**. [Ver el detalle de ese turno](docs/portfolio/screenshots/04-caja.png)
 
 ### Qué recibe el cliente
 
@@ -28,15 +30,15 @@ Son dos estadías distintas de la demo. Ambos comprobantes se pueden imprimir en
 
 ```mermaid
 flowchart LR
-    UI["Mostrador web<br/>React 19 + Vite 7"]
-    API["API<br/>Python + FastAPI"]
-    DB[("PostgreSQL 15")]
+    UI["Mostrador web<br/>React 19 + Vite 7<br/>Render Static Site"]
+    API["API en Docker<br/>Python + FastAPI<br/>Render Web Service"]
+    DB[("PostgreSQL 15<br/>Neon")]
     UI -->|Ingresos, consultas y cobros| API
     API -->|SQLAlchemy| DB
     API -.->|Avisos por WebSocket| UI
 ```
 
-La API calcula los importes y verifica el usuario, sus permisos y su sucursal. Cuando otro puesto registra un movimiento, el navegador recibe un aviso y vuelve a consultar los datos que ese usuario puede ver. Alembic versiona el esquema. La configuración de despliegue usa Docker, Caddy para HTTPS y Nginx para servir la aplicación. [Configuración de despliegue y respaldo](docs/deployment.md)
+La API calcula los importes y verifica los permisos de cada usuario en su sucursal. Cuando otro puesto registra un movimiento, WebSocket avisa al navegador y éste consulta los datos autorizados. La API se conecta a Neon con TLS y aplica las migraciones de Alembic al arrancar. [Despliegue Render + Neon](docs/deployment-render-neon.md) · [Alternativa en servidor propio con Docker Compose y mTLS](docs/deployment.md)
 
 | Situación del negocio | Decisión de ingeniería |
 | --- | --- |
@@ -46,7 +48,7 @@ La API calcula los importes y verifica el usuario, sus permisos y su sucursal. C
 
 ## Qué se probó
 
-El candidato Render + Neon aprobó **174 pruebas de backend y 52 de frontend**, sin omisiones. Se probaron el límite de intentos, la reactivación del login y la reconexión a PostgreSQL. También pasó el ensayo con certificados reales de la alternativa Compose/mTLS. [Resultados del candidato](docs/recovery/ESTADO_ACTUAL.md)
+GitHub Actions aprobó tres jobs para `663c3f4`. Se ejecutaron **174 pruebas de backend y 52 de frontend**, sin omisiones, incluidos el límite de intentos, la reactivación del login y la reconexión a PostgreSQL. El job de imágenes comprobó restauración, TLS y arranque de la API en Linux. Los resultados del recorrido sobre las URLs públicas se registran en la ficha de estado. [CI de la versión](https://github.com/juann-ign/sinfreno-Parking-Central-SaaS/actions/runs/45869435818) · [Estado de la instalación pública](docs/recovery/ESTADO_ACTUAL.md)
 
 ### Checkpoint auditado en develop
 
@@ -75,13 +77,7 @@ docker --context desktop-linux compose --env-file .recovery/release.env -p sinfr
 docker --context desktop-linux compose --env-file .recovery/release.env -p sinfreno-release-20261115 -f docker-compose.release.yml exec -T backend python -m app.seed --confirm-disposable release_disposable
 ```
 
-Abrí la aplicación e ingresá con una de estas cuentas. La contraseña compartida de la demo local es `Sinfreno-demo-local-2026`. [Abrir Sinfreno](http://127.0.0.1:15175) · [Explorar la API](http://127.0.0.1:18002/docs)
-
-| Cuenta ficticia | Qué podés explorar |
-| --- | --- |
-| `operador@release.example.com` | Registrar entradas y cobros en Demo Centro. |
-| `admin@release.example.com` | Revisar turnos, historial, equipo y tarifas de Demo Centro. |
-| `admin.norte@release.example.com` | Ver los vehículos estacionados y los turnos de caja de Demo Norte. |
+En tu instalación local, elegí el operador de Demo Centro para recorrer el mostrador o los administradores de Centro y Norte para comparar turnos de distintas sucursales. La guía local identifica las cuentas ficticias que acaba de generar el seed. [Abrir la app local](http://127.0.0.1:15175) · [Cuentas del entorno descartable](docs/deployment.md#desarrollo-y-demo-local) · [Explorar la API local](http://127.0.0.1:18002/docs)
 
 **Una prueba rápida.** Entrá como operador y registrá un auto con una patente libre como `AB123CD`. Cotizalo enseguida para ver la cortesía. En una demo recién sembrada, buscá `DEMO003` para ver una estadía que ya lleva más de una hora. Después entrá como administrador y abrí **Turnos** para revisar el desglose por medio de pago. [Guion de 90 segundos](docs/portfolio/DEMO_90S.md)
 

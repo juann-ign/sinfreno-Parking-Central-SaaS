@@ -937,3 +937,28 @@ pública pendientes; piloto comercial no realizado por esta revisión.**
 [S18]: https://github.com/juann-ign/sinfreno-Parking-Central-SaaS/blob/418672889f2ad9b9ce5cfa7b13b17829e8bf0908/docs/portfolio/README.md
 [S19]: https://github.com/juann-ign/sinfreno-Parking-Central-SaaS/blob/418672889f2ad9b9ce5cfa7b13b17829e8bf0908/docs/recovery/QA_2026-11-18.md
 [S20]: https://github.com/juann-ign/sinfreno-Parking-Central-SaaS/blob/418672889f2ad9b9ce5cfa7b13b17829e8bf0908/docs/comprobantes-la-plata.md
+
+<a id="b2-publico"></a>
+
+## Adenda del 26/11/2026 · Aceptación pública B2
+
+El titular observó el Static Site y el Web Service Docker en estado Live con el SHA `663c3f4b5321a4c848586b1a38f2850b4fa5822d`. En la rama de release, GitHub Actions aprobó sus tres jobs y ejecutó 174 pruebas backend y 52 frontend sin omisiones. `develop` conserva el checkpoint histórico `4186728` con 150/45. Los seis E2E térmicos del 18/11 corresponden al entorno local. [Commit alojado](https://github.com/juann-ign/sinfreno-Parking-Central-SaaS/commit/663c3f4b5321a4c848586b1a38f2850b4fa5822d) · [CI correspondiente](https://github.com/juann-ign/sinfreno-Parking-Central-SaaS/actions/runs/45869435818)
+
+| Hallazgo | Estado y evidencia al corte |
+| --- | --- |
+| L-01 · Host y acceso | Render Static Site y Web Service Free accesibles por HTTPS. La API respondió `{"status":"online","version":"v1"}`. La primera lectura observada tardó 27,78 s y otra desde Edge 575 ms. Atribuir esa demora al reposo requiere contrastarla con el evento de Render. [Sitio público](https://sinfreno-demo-web.onrender.com) · [API](https://sinfreno-demo-api.onrender.com/) |
+| L-02 · Datos e invitación | En Neon se comprobó proyecto `sinfreno-demo`, rama `production`, PostgreSQL 15 en Virginia y base `sinfreno`. La imagen productiva negoció TLS 1.3 con verificación del nombre y la cadena. Alembic estaba en `bc42ad61837e` y había cero usuarios antes del alta. Pendiente el recorrido autenticado de la sucursal ficticia. |
+| L-03 · Protección | Edge observó seis 401 y luego 429 en login. Discovery admitió doce consultas de la identidad ficticia y devolvió 429 en la siguiente. El navegador pudo leer `Retry-After` (59 y 58 s). Después de respetarlo obtuvo de nuevo 401 y 200, respectivamente. Ambas rutas privadas consultadas sin sesión devolvieron 401. |
+| L-04 · Secretos históricos | El archivo privado de esta instalación está excluido por Git. La eventual vigencia de credenciales anteriores y su revocación corresponden al titular de los servicios donde se hubieran utilizado. |
+| C-01 · Altas | Validación de email y clave de 14–128 caracteres en altas, incluidos el alta interna y el aprovisionamiento. Pruebas de ambos lados incluidas en la CI del candidato. |
+| C-02 · Presentación | README, caso de estudio y galería enlazan el login público. La captura pública corresponde al login vacío y las muestras de operación y tickets tienen procedencia local identificada. |
+| C-03 · Log | Se comprobó que `backend/app_audit.log` existe en la copia local, está ignorado y carece de entrada en el índice Git. |
+| C-04 · Salida de SUPERADMIN | Acción Salir incluida en el código desplegado y verificada en el QA local de A. Su comprobación en la instalación pública requiere la sesión del propietario. |
+
+**Navegador y red.** Edge 158 abrió la pantalla de acceso y comprobó el orden de foco correo → contraseña → Ingresar. La entrada directa y recarga de `/dashboard` devolvieron el documento de React con el login visible. El preflight de acceso respondió 200 al origen exacto del Static Site y 400 sin permiso CORS a un origen de prueba ajeno. La API devolvió 401 en `/api/v1/auth/me` y `/api/v1/auth/users` sin sesión. El archivo `/assets/index-Blv2Ijqm.js` contenía el origen HTTPS del backend y su SHA-256 fue `2f2e2db223130ba4cedf8957f044288b5417d04314b62d8c8f5b0866029a1b1c`. [Captura del acceso](../portfolio/screenshots/acceso-publico-render.png)
+
+**Incidencia de despliegue.** En el primer arranque, `CORS_ORIGINS=[]` impidió iniciar Alembic y Render canceló el Static Site. El titular configuró el origen exacto `["https://sinfreno-demo-web.onrender.com"]`, desplegó la API y ejecutó **Manual sync** en el mismo Blueprint. La guía describe cómo desplegar los dos servicios existentes al mismo SHA y cómo verificar una restauración en una base nueva. [Operación y recuperación](../deployment-render-neon.md)
+
+**Puerta de release.** Faltan sesión/F5 y salida autenticadas, permisos por rol, ingreso y búsqueda, cotización y cobro, recuperación de comprobante/PDF y vista térmica, WSS entre dos puestos, apertura/cierre de caja y persistencia tras reiniciar el servicio. Conservar el historial de operaciones ficticias. Registrar los resultados antes de integrar y etiquetar.
+
+**Piloto comercial.** Acordar con una cochera las tarifas reales, el arqueo y la responsabilidad de cada rol. Medir atención y capacitación en el mostrador, ensayar papel de 58/80 mm en el equipo del cliente y acordar contingencia y restauración con responsable y plazo. Reservas, abonos, cobro bancario y facturación fiscal quedan en el backlog comercial.

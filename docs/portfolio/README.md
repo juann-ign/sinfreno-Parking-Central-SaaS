@@ -12,10 +12,9 @@ Las operaciones guardan su identidad para poder recuperar un resultado incierto.
 
 ## Recorrido en imágenes
 
-Cinco capturas verificadas del navegador real, sobre el entorno QA local del
-18/11/2026, actualizadas con la validación de patente y los iconos de operación.
-Los valores representan operaciones sintéticas; cambian al seguir
-usando la demo.
+El login se capturó desde Edge en la URL de Render el 26/11/2026. Las imágenes del mostrador, caja y tickets corresponden al QA local con datos ficticios. [Acceso público](https://sinfreno-demo-web.onrender.com) · [Estado del recorrido alojado](../recovery/ESTADO_ACTUAL.md)
+
+![Login público de Sinfreno en Render, con los campos vacíos](screenshots/acceso-publico-render.png)
 
 | Pantalla | Qué permite revisar |
 | --- | --- |
@@ -27,7 +26,7 @@ usando la demo.
 
 ## Qué se comprobó
 
-La base auditada del 26/11 pasó 150 pruebas de backend y 45 de frontend en CI. La entrega térmica del 18/11 suma seis E2E locales. Para probar la versión vigente y ver sus resultados, consultá la [ficha del candidato](../recovery/ESTADO_ACTUAL.md).
+La CI de la versión alojada pasó 174 pruebas backend y 52 frontend. El checkpoint integrado en develop había pasado 150/45. La entrega térmica del 18/11 suma seis E2E locales. [CI del SHA desplegado](https://github.com/juann-ign/sinfreno-Parking-Central-SaaS/actions/runs/45869435818) · [Ficha del candidato](../recovery/ESTADO_ACTUAL.md)
 
 El QA con Edge y backend real incluyó ingreso con Enter, actualización entre
 sesiones independientes, recuperación después de F5 y vencimiento real de la
@@ -67,8 +66,7 @@ y sus cuentas ficticias. El [guion de 90 segundos](DEMO_90S.md) propone un recor
 breve y contiene un borrador de LinkedIn sin publicar. Revisar el estado de caja
 antes de grabar: las operaciones de QA modifican el escenario inicial.
 
-No hay demo pública ni piloto en uso. Registrar QR o tarjeta no confirma una
-transacción bancaria. Los comprobantes son internos, sin integración fiscal.
+Para obtener una cuenta individual de operador, el visitante solicita una invitación desde el README. El piloto en una cochera real sigue pendiente. Los medios de pago registran lo declarado en mostrador y la facturación fiscal se realiza por separado. [Solicitar acceso](../../README.md)
 Quedan fuera abonos, reservas, barreras y sincronización offline. Un piloto exige
 acordar tarifas, permisos, equipos, impresión, respaldo y contingencia con una
 cochera real.

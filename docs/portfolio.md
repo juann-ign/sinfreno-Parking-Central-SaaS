@@ -1,11 +1,10 @@
 # Sinfreno: caso de estudio y presentación
 
-Proyecto de portfolio con datos ficticios. Podés probar el circuito en una instalación local. El candidato para la primera demo alojada prevé acceso por invitación. La publicación y las mediciones en una cochera real siguen pendientes. [Versión, acceso y resultados actuales](recovery/ESTADO_ACTUAL.md)
+**Sinfreno es un mostrador web para cocheras rotativas.** El operador encuentra la estadía por patente o ticket, confirma una cotización y puede recuperar el comprobante. El administrador ve cuánto se cobró por cada medio y cuánto efectivo corresponde a su turno. El login público está disponible y la aceptación del circuito alojado sigue en curso. [Abrir Sinfreno](https://sinfreno-demo-web.onrender.com) · [Pedir acceso de operador](../README.md) · [Estado de aceptación](recovery/ESTADO_ACTUAL.md)
 
-El 18/11/2026 se completó el recorrido en Edge contra el backend real. La
-[galería de cinco capturas](portfolio/README.md) muestra el estado observado,
-con datos ficticios. La demo local y sus cuentas se preparan según el
-[README](../README.md#demo-local-en-windows).
+**Stack.** React y Vite sirven el mostrador desde Render Static Site. FastAPI y SQLAlchemy procesan cada movimiento en un Web Service Docker. Alembic versiona el esquema en PostgreSQL 15 de Neon. GitHub Actions verifica pruebas, compilación e imágenes antes de seleccionar el SHA para el despliegue manual de ambos servicios. [Repositorio](https://github.com/juann-ign/sinfreno-Parking-Central-SaaS) · [Arquitectura y ejecución local](../README.md) · [Guía de despliegue](deployment-render-neon.md)
+
+La galería incluye el acceso público capturado en Edge y el circuito de mostrador que se probó localmente con vehículos ficticios. Para una ficha de portfolio, usá el mostrador como imagen principal y el ticket térmico como detalle de la operación. [Galería](portfolio/README.md) · [Mostrador](portfolio/screenshots/mostrador-operador.png) · [Ticket de salida de 80 mm](portfolio/screenshots/ticket-salida-80mm.png)
 
 ![Cotización real y explicación del importe](portfolio/screenshots/02-cotizacion.png)
 
@@ -58,7 +57,7 @@ La impresora física y la validación operativa con una cochera siguen pendiente
 
 ## Límites y aprendizaje
 
-El checkpoint integrado en `develop` (`4186728`) aprobó 150 pruebas de backend, 45 de frontend y un ensayo con imágenes de producción, respaldo, restauración y HTTPS/WSS. El QA local de la entrega térmica incluye seis recorridos en Edge con servicios reales. En el candidato `18177d8`, las pruebas automatizadas pasaron a **161 de backend y 47 de frontend**, todas ejecutadas. [CI del checkpoint](https://github.com/juann-ign/sinfreno-Parking-Central-SaaS/actions/runs/45766285668) · [QA local](recovery/RELEASE_2026-11-15.md) · [Candidato y despliegue](recovery/ESTADO_ACTUAL.md)
+El commit desplegado `663c3f4` aprobó tres jobs de CI con **174 pruebas backend y 52 frontend**. El checkpoint anterior de `develop` conserva sus 150/45 y el registro de seis E2E térmicos locales. La auditoría pública identifica qué pruebas se ejecutaron contra Render y Neon. [CI del candidato](https://github.com/juann-ign/sinfreno-Parking-Central-SaaS/actions/runs/45869435818) · [QA local](recovery/RELEASE_2026-11-15.md) · [Aceptación pública](recovery/AUDITORIA_CIERRE_MVP_2026-11-26.md#b2-publico)
 
 La dificultad principal fue conectar permisos, dinero, tiempo y recuperación con las decisiones de la pantalla. Un botón deshabilitado ayuda al operador, pero la garantía necesita persistencia y controles del servidor. Una conexión abierta tampoco acredita aislamiento de eventos ni una descarga HTTP acredita calidad visual.
 
@@ -67,4 +66,4 @@ Quedan fuera confirmación bancaria, integración fiscal, barreras, abonos, rese
 ## Borrador de LinkedIn — no publicado
 
 La versión preparada está junto al [guion de demostración](portfolio/DEMO_90S.md#borrador-de-linkedin--sin-publicar).
-No se envió a redes sociales ni se desplegó públicamente la aplicación.
+El borrador queda disponible para edición por el autor.
